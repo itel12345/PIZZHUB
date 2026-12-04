@@ -17,6 +17,7 @@ import Image from "next/image";
 import { useCart } from "@/components/cart";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import type { PublicSiteSettingsDTO } from "@/lib/settings";
+import { formatCedis } from "@/lib/format";
 import styles from "./OrderReview.module.css";
 
 interface OrderReviewProps {
@@ -56,12 +57,12 @@ export default function OrderReview({ initialSettings }: OrderReviewProps) {
             <div className={styles.itemDetails}>
               <span className={styles.itemName}>{item.name}</span>
               <span className={styles.itemMeta}>
-                Qty {item.quantity} · ${item.price.toFixed(2)} each
+                Qty {item.quantity} · {formatCedis(item.price)} each
               </span>
             </div>
 
             <span className={styles.itemTotal}>
-              ${(item.price * item.quantity).toFixed(2)}
+              {formatCedis(item.price * item.quantity)}
             </span>
           </li>
         ))}
@@ -72,15 +73,15 @@ export default function OrderReview({ initialSettings }: OrderReviewProps) {
       <dl className={styles.rows}>
         <div className={styles.row}>
           <dt>Subtotal</dt>
-          <dd>${subtotal.toFixed(2)}</dd>
+          <dd>{formatCedis(subtotal)}</dd>
         </div>
         <div className={styles.row}>
           <dt>Delivery Fee</dt>
-          <dd>${deliveryFee.toFixed(2)}</dd>
+          <dd>{formatCedis(deliveryFee)}</dd>
         </div>
         <div className={styles.row}>
           <dt>Tax</dt>
-          <dd>${tax.toFixed(2)}</dd>
+          <dd>{formatCedis(tax)}</dd>
         </div>
       </dl>
 
@@ -88,7 +89,7 @@ export default function OrderReview({ initialSettings }: OrderReviewProps) {
 
       <div className={styles.grandTotalRow}>
         <span>Grand Total</span>
-        <span className={styles.grandTotalValue}>${grandTotal.toFixed(2)}</span>
+        <span className={styles.grandTotalValue}>{formatCedis(grandTotal)}</span>
       </div>
     </aside>
   );

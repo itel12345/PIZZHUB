@@ -41,7 +41,7 @@
 }
 
 .errorMessage {
-  color: #f87171;
+  color: var(--status-bad-text);
   font-size: var(--text-sm);
 }
 

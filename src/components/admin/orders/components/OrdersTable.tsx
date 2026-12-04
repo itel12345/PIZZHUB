@@ -1,9 +1,8 @@
-// src/components/admin/orders/components/OrdersTable.tsx
-
 import Link from "next/link";
 import type { AdminOrderListItem } from "@/lib/orders";
 import OrderStatusBadge from "./OrderStatusBadge";
 import styles from "./OrdersTable.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface OrdersTableProps {
   orders: AdminOrderListItem[];
@@ -12,14 +11,14 @@ interface OrdersTableProps {
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" });
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: "Cash on Delivery",
-  momo: "Mobile Money",
-  mobile_money: "Mobile Money",
-  card: "Card",
+  momo: "Paystack",
+  mobile_money: "Paystack",
+  card: "Paystack (card)",
 };
 
 export default function OrdersTable({ orders }: OrdersTableProps) {
@@ -32,50 +31,26 @@ export default function OrdersTable({ orders }: OrdersTableProps) {
   }
 
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Order</th>
-            <th scope="col">Customer</th>
-            <th scope="col">Placed</th>
-            <th scope="col">Items</th>
-            <th scope="col">Total</th>
-            <th scope="col">Payment</th>
-            <th scope="col">Status</th>
-            <th scope="col">
-              <span className={styles.visuallyHidden}>Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((order) => (
-            <tr key={order.id}>
-              <td data-label="Order" className={styles.idCell}>
-                {order.id.slice(0, 8)}…
-              </td>
-              <td data-label="Customer">
-                <div className={styles.customerName}>{order.customer.fullName}</div>
-                <div className={styles.customerEmail}>{order.customer.email}</div>
-              </td>
-              <td data-label="Placed">{formatDate(order.placedAt)}</td>
-              <td data-label="Items">{order.itemCount}</td>
-              <td data-label="Total">GHS {order.total.toFixed(2)}</td>
-              <td data-label="Payment">
-                {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
-              </td>
-              <td data-label="Status">
-                <OrderStatusBadge status={order.status} />
-              </td>
-              <td data-label="" className={styles.actionsCell}>
-                <Link href={`/admin/orders/${order.id}`} className={styles.viewLink}>
-                  View
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className={styles.grid}>
+      {orders.map((order) => (
+        <li key={order.id} className={styles.card}>
+          <p className={styles.orderId}>#{order.id.slice(-8)}</p>
+          <div>
+            <p className={styles.customerName}>{order.customer.fullName}</p>
+            <p className={styles.customerEmail}>{order.customer.email}</p>
+          </div>
+          <dl className={styles.facts}>
+            <div><dt>Placed</dt><dd>{formatDate(order.placedAt)}</dd></div>
+            <div><dt>Items</dt><dd>{order.itemCount}</dd></div>
+            <div><dt>Total</dt><dd className={styles.total}>{formatCedis(order.total)}</dd></div>
+            <div><dt>Payment</dt><dd>{PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}</dd></div>
+          </dl>
+          <OrderStatusBadge status={order.status} />
+          <Link href={`/admin/orders/${order.id}`} className={styles.viewLink}>
+            View Details →
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

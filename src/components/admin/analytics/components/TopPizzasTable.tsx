@@ -2,6 +2,7 @@
 
 import type { TopPizzaStat } from "@/lib/analytics";
 import styles from "./TopPizzasTable.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface TopPizzasTableProps {
   pizzas: TopPizzaStat[];
@@ -31,7 +32,7 @@ export default function TopPizzasTable({ pizzas }: TopPizzasTableProps) {
                 <tr key={pizza.pizzaId}>
                   <td data-label="Pizza">{pizza.name}</td>
                   <td data-label="Units sold">{pizza.unitsSold}</td>
-                  <td data-label="Revenue">GHS {pizza.revenue.toFixed(2)}</td>
+                  <td data-label="Revenue">{formatCedis(pizza.revenue)}</td>
                 </tr>
               ))}
             </tbody>

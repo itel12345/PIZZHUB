@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useHasMounted } from "@/hooks/useHasMounted";
 import styles from "./MobileDrawer.module.css";
 
 interface MobileDrawerProps {
@@ -48,7 +49,9 @@ export default function MobileDrawer({ isOpen, onClose, children }: MobileDrawer
   // server rendering — only render the portal on the client. Initialize
   // mounted from the runtime environment to avoid calling setState inside
   // an effect (which can trigger cascading renders).
-  const [mounted] = useState(() => typeof window !== "undefined");
+  // useHasMounted is false during server render AND the first client render,
+  // so both produce identical HTML (the old typeof-window check did not).
+  const mounted = useHasMounted();
 
   // Lock page scroll while the drawer is open.
   useEffect(() => {

@@ -39,7 +39,10 @@ interface UseAccountSettingsResult {
     currentPassword: string;
     newPassword: string;
   }) => Promise<{ error?: string; token?: string }>;
-  deleteAccount: (currentPassword: string) => Promise<{ error?: string }>;
+  deleteAccount: (
+    currentPassword: string,
+    confirmation: string
+  ) => Promise<{ error?: string }>;
 }
 
 export function useAccountSettings(): UseAccountSettingsResult {
@@ -129,15 +132,15 @@ export function useAccountSettings(): UseAccountSettingsResult {
     []
   );
 
-  const deleteAccount = useCallback(async (currentPassword: string) => {
+  const deleteAccount = useCallback(async (currentPassword: string, confirmation: string) => {
     try {
       const response = await fetch("/api/account", {
         method: "DELETE",
         headers: authHeaders(),
-        body: JSON.stringify({ currentPassword }),
+        body: JSON.stringify({ currentPassword, confirmation }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         return { error: data.error ?? "Something went wrong." };
       }

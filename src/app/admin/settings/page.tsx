@@ -21,7 +21,7 @@ export default async function AdminSettingsPage() {
   const session = await getAdminSession();
 
   if (!session) {
-    redirect("/?admin_auth_required=1");
+    redirect("/login?redirect=%2Fadmin%2Fsettings");
   }
 
   const [settings, admins, systemStatus] = await Promise.all([

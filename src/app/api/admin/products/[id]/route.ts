@@ -2,11 +2,11 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/generated/prisma/client";
 import { parsePizzaId, toPizzaDTO } from "@/lib/pizza";
 import { requireAdmin, authErrorResponse, AuthError } from "@/lib/auth";
 import { productInputSchema, flattenProductErrors } from "@/lib/validation/product";
-import { isOwnCloudinaryUrl, extractPublicId, deleteCloudinaryAsset } from "@/lib/cloudinary";
+import { isOwnCloudinaryUrl } from "@/lib/cloudinary";
+import { archivePizza } from "@/lib/catalog";
 
 export async function PATCH(
   request: NextRequest,
@@ -38,12 +38,13 @@ export async function PATCH(
       );
     }
 
-    const { name, description, price, image, category, rating, ingredients, isPremium } =
+    const { name, description, price, image, category, rating, ingredients, isPremium, isAvailable } =
       result.data;
 
     const existing = await prisma.pizza.findUnique({ where: { id: dbId } });
 
-    if (!existing) {
+    // An archived pizza is gone as far as the admin UI is concerned.
+    if (!existing || existing.isArchived) {
       return NextResponse.json(
         { error: "Pizza not found." },
         { status: 404 }
@@ -77,6 +78,7 @@ export async function PATCH(
         rating,
         ingredients,
         isPremium,
+        ...(isAvailable !== undefined ? { isAvailable } : {}),
         // addedAt is intentionally left untouched — editing a pizza
         // shouldn't bump it to the top of "newest" sorting.
       },
@@ -98,6 +100,13 @@ export async function PATCH(
   }
 }
 
+/**
+ * "Delete" is a soft delete (archive). The row is kept so every historical
+ * OrderItem still points at a real pizza and analytics are unaffected; the
+ * pizza is flagged archived and removed from all active carts in one
+ * transaction. The image is deliberately NOT deleted from Cloudinary:
+ * order history still displays it.
+ */
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -109,70 +118,27 @@ export async function DELETE(
     const dbId = parsePizzaId(id);
 
     if (dbId === null) {
-      return NextResponse.json(
-        { error: "Invalid pizza id." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid pizza id." }, { status: 400 });
     }
 
-    // Read the row before deleting it — need its image URL to clean up
-    // the matching Cloudinary asset. If it's already gone, the delete
-    // below hits the P2025 branch same as before.
-    const existing = await prisma.pizza.findUnique({ where: { id: dbId } });
+    const result = await archivePizza(dbId);
 
-    await prisma.pizza.delete({ where: { id: dbId } });
-
-    // Best-effort: an admin's delete of a *product* succeeding is the
-    // thing that matters here. Cleanup of the underlying image asset
-    // in a third-party service is important (avoids paying to store
-    // orphaned files forever) but must never be allowed to turn a
-    // successful product deletion into a user-facing error.
-    if (existing?.image) {
-      const publicId = extractPublicId(existing.image);
-      if (publicId) {
-        void deleteCloudinaryAsset(publicId).catch(() => {});
-      }
+    if (!result) {
+      return NextResponse.json({ error: "Pizza not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    return NextResponse.json(
+      { success: true, archived: true, removedFromCarts: result.removedFromCarts },
+      { status: 200 }
+    );
   } catch (error) {
     if (error instanceof AuthError) {
       const { status, body } = authErrorResponse(error);
       return NextResponse.json(body, { status });
     }
 
-    // P2025: record to delete doesn't exist (already deleted, or bad id).
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return NextResponse.json(
-        { error: "Pizza not found." },
-        { status: 404 }
-      );
-    }
-
-    // P2003: foreign key constraint failed — this pizza is referenced by
-    // a CartItem (schema has no cascade on that relation), so Postgres
-    // refuses the delete rather than silently orphaning cart rows.
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2003"
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "This pizza can't be deleted because it's currently in one or more customer carts.",
-        },
-        { status: 409 }
-      );
-    }
-
     console.error(error);
 
-    return NextResponse.json(
-      { error: "Something went wrong." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
   }
 }

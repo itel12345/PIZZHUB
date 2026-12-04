@@ -27,7 +27,7 @@
 }
 
 .successIcon {
-  color: var(--color-orange);
+  color: var(--color-accent);
   width: 5.5rem;
   height: 5.5rem;
 }
@@ -129,7 +129,6 @@
   border-radius: 1.25rem;
   background: var(--color-glass);
   border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(16px);
 }
 
 .cardHeading {
@@ -167,7 +166,7 @@
 }
 
 .infoValueAccent {
-  color: var(--color-orange) !important;
+  color: var(--color-accent) !important;
   font-weight: 700 !important;
 }
 
@@ -182,7 +181,6 @@
   border-radius: 1.25rem;
   background: var(--color-glass);
   border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(16px);
 }
 
 .supportHeading {
@@ -202,18 +200,18 @@
   margin-top: 0.5rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-orange);
+  color: var(--color-accent);
   text-decoration: none;
   border-bottom: 1px solid transparent;
   transition: border-color 180ms ease;
 }
 
 .supportLink:hover {
-  border-color: var(--color-orange);
+  border-color: var(--color-accent);
 }
 
 .supportLink:focus-visible {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -275,7 +273,7 @@
 .itemTotal {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-orange);
+  color: var(--color-accent);
   white-space: nowrap;
 }
 
@@ -320,7 +318,7 @@
 }
 
 .grandTotalValue {
-  color: var(--color-orange);
+  color: var(--color-accent);
   font-size: var(--text-xl);
 }
 
@@ -354,22 +352,22 @@
 
 .homeButton:hover {
   transform: translateY(-2px);
-  border-color: var(--color-orange);
+  border-color: var(--color-accent);
 }
 
 .menuButton {
-  background: var(--color-orange);
+  background: var(--color-accent);
   color: var(--color-text-inverse);
 }
 
 .menuButton:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(255, 122, 0, 0.4);
+  box-shadow: 0 10px 28px rgba(200, 30, 43, 0.4);
 }
 
 .homeButton:focus-visible,
 .menuButton:focus-visible {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 
@@ -410,7 +408,7 @@
   margin: 0 auto 1.5rem;
   border-radius: 50%;
   border: 3px solid var(--color-glass-border);
-  border-top-color: var(--color-orange);
+  border-top-color: var(--color-accent);
   animation: pendingSpin 0.9s linear infinite;
 }
 
@@ -425,7 +423,7 @@
   margin-top: 1.5rem;
   padding: 0.75rem 1.75rem;
   border-radius: 999px;
-  background: var(--color-orange);
+  background: var(--color-accent);
   color: var(--color-text-inverse);
   font-weight: 600;
   font-size: var(--text-sm);

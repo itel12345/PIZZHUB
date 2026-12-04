@@ -1,26 +1,17 @@
-// src/components/profile/page/NotificationsPage.tsx
-
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useAuth } from "@/components/auth";
 import { NotificationsList } from "../components/NotificationsList";
+import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
+import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
 import styles from "./NotificationsPage.module.css";
 
 export function NotificationsPage() {
-  const { isAuthenticated, isHydrated } = useAuth();
-  const router = useRouter();
+  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Fnotifications");
 
-  useEffect(() => {
-    if (isHydrated && !isAuthenticated) {
-      router.replace("/");
-    }
-  }, [isHydrated, isAuthenticated, router]);
 
-  if (!isHydrated || !isAuthenticated) {
-    return null;
+  if (authStatus !== "authenticated") {
+    return <AccountPageSkeleton />;
   }
 
   return (
@@ -31,9 +22,8 @@ export function NotificationsPage() {
             ← Back to profile
           </Link>
           <h1 className={styles.heading}>Notifications</h1>
-          <p className={styles.subheading}>Updates about your orders and payments.</p>
+          <p className={styles.subheading}>Manage your culinary updates.</p>
         </div>
-
         <NotificationsList />
       </div>
     </div>

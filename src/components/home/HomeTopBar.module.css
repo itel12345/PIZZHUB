@@ -1,0 +1,15 @@
+.wrap { max-width: 1200px; margin: 0 auto; padding: 1rem 1rem 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 0.7rem 1rem; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); }
+.address { display: flex; align-items: center; gap: 0.6rem; flex: 1 1 14rem; min-width: 0; }
+.pin { width: 20px; height: 20px; flex: none; color: var(--color-text-secondary); }
+.addressLink { font-size: var(--text-sm); color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.addressLink:hover { color: var(--color-text); }
+.divider { align-self: stretch; width: 1px; background: var(--color-border); }
+.again { display: flex; align-items: center; gap: 0.75rem; }
+.againLabel { font-size: var(--text-sm); font-weight: var(--font-semibold); }
+.thumb { position: relative; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--color-elevated); }
+.thumbImg { object-fit: cover; }
+.reorder { min-height: 40px; padding: 0.5rem 1.1rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); font-weight: var(--font-semibold); }
+.reorder:hover:not(:disabled) { background: var(--color-accent-hover); }
+.reorder:disabled { opacity: 0.6; cursor: wait; }
+@media (max-width: 599px) { .divider { display: none; } .again { width: 100%; justify-content: space-between; } }

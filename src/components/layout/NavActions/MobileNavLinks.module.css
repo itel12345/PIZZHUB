@@ -84,16 +84,16 @@
    Orange icon, orange text, soft orange glass pill background.
 -------------------------------------- */
 .rowActive {
-  background: rgba(255, 122, 0, 0.12);
-  color: var(--color-orange);
+  background: rgba(200, 30, 43, 0.12);
+  color: var(--color-accent);
 }
 
 .rowActive .icon {
-  color: var(--color-orange);
+  color: var(--color-accent);
 }
 
 .rowActive:hover {
-  background: rgba(255, 122, 0, 0.16);
+  background: rgba(200, 30, 43, 0.16);
 }
 
 /* --------------------------------------
@@ -163,8 +163,8 @@
   align-items: center;
   justify-content: center;
   min-height: 3rem;
-  border-radius: 0.9rem;
-  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
   color: var(--color-text);
   font-size: var(--text-base, 1rem);
   font-weight: 600;
@@ -182,8 +182,8 @@
   justify-content: center;
   min-height: 3rem;
   margin-top: 0.6rem;
-  border-radius: 0.9rem;
-  background: var(--color-orange);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
   color: var(--color-text-inverse);
   font-size: var(--text-base, 1rem);
   font-weight: 600;
@@ -191,7 +191,7 @@
 }
 
 .signUpLink:hover {
-  opacity: 0.9;
+  background: var(--color-accent-hover);
 }
 
 .signUpLink:active {
@@ -253,7 +253,7 @@
 
 .profileTrigger:hover,
 .profileTrigger:focus-visible {
-  border-color: var(--color-orange);
+  border-color: var(--color-accent);
   outline: none;
 }
 
@@ -315,8 +315,8 @@
 
 .backButton:hover,
 .backButton:focus-visible {
-  background: rgba(255, 122, 0, 0.14);
-  color: var(--color-orange);
+  background: rgba(200, 30, 43, 0.14);
+  color: var(--color-accent);
   outline: none;
 }
 
@@ -344,7 +344,7 @@
   border-radius: 50%;
   background: var(--color-glass);
   border: 1px solid var(--color-glass-border);
-  color: var(--color-orange);
+  color: var(--color-accent);
   font-size: var(--text-2xl, 1.5rem);
   font-weight: 700;
 }
@@ -370,7 +370,7 @@
   border-radius: 0.9rem;
   background: transparent;
   border: none;
-  color: #ff7a7a;
+  color: var(--status-bad-text);
   font-size: var(--text-base, 1rem);
   font-weight: 600;
   cursor: pointer;
@@ -386,7 +386,7 @@
 
 .logoutRow:hover,
 .logoutRow:focus-visible {
-  background: rgba(255, 80, 80, 0.1);
+  background: var(--status-bad-bg);
   outline: none;
 }
 
@@ -404,3 +404,4 @@
     transition: none;
   }
 }
+.authPlaceholder { display: block; width: 100%; min-height: 3.25rem; border-radius: var(--radius-pill); background: var(--color-elevated); opacity: 0.55; }

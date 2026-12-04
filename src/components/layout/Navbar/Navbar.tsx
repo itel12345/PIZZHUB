@@ -1,124 +1,115 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { resourceCache } from "@/lib/client-cache";
+import { MENU_KEY, fetchMenu } from "@/components/menu/menuResource";
 import styles from "./Navbar.module.css";
 
 import NavbarLogo from "./NavbarLogo";
-import NavbarCTA from "./NavbarCTA";
-import NavbarLoginButton from "./NavbarLoginButton";
-import NavbarSignupButton from "./NavbarSignupButton";
+import AuthControls from "./AuthControls";
 import MobileMenuButton from "./MobileMenuButton";
 
 import { useFavorites } from "@/components/favorites";
 import { useCart } from "@/components/cart";
-import {
-  useAuth,
-  useAuthModal,
-  AuthenticationModal,
-} from "@/components/auth";
+import CartPanel from "@/components/cart/panel/CartPanel";
+import { useAuth } from "@/components/auth";
+import { buildLoginHref, isSafeRedirectTarget } from "@/lib/safe-redirect";
 
 import FavoritesButton from "../NavActions/FavoritesButton";
 import CartButton from "../NavActions/CartButton";
-import AvatarButton from "../NavActions/AvatarButton";
 import MobileNavLinks from "../NavActions/MobileNavLinks";
 import { MobileDrawer } from "../NavActions/MobileDrawer";
 
+const PAGE_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Menu", href: "/menu" },
+  { label: "About Us", href: "/about" },
+  { label: "Contact", href: "/contact" },
+];
+
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   const pathname = usePathname();
-  const isHomepage = pathname === "/";
-
-  const { isAuthenticated, user } = useAuth();
-
-  const { favoriteCount } = useFavorites();
-  const { itemCount: cartCount } = useCart();
-
-  const authModal = useAuthModal();
   const router = useRouter();
 
-  // If middleware bounced an unauthenticated admin request here (see
-  // middleware.ts denyAccess), auto-open the login modal and remember
-  // where they were headed so a successful login sends them straight
-  // back — instead of leaving them stranded on the homepage with no
-  // indication why they landed here.
-  //
-  // Reads window.location.search directly rather than
-  // next/navigation's useSearchParams(): that hook forces this
-  // component (rendered globally, in every layout) into Next's dynamic
-  // rendering + Suspense-boundary requirements just to read two query
-  // params once on mount. A plain browser API read in an effect avoids
-  // that without losing anything — this only ever needs to run once,
-  // client-side, right after the page lands.
+  const { status, user } = useAuth();
+
+  // Warm the shared menu cache while the browser is idle, so navigating to
+  // Menu/Favorites renders instantly. Skipped if the menu is already cached.
+  useEffect(() => {
+    if (resourceCache.get(MENU_KEY)?.data) return;
+    const run = () => void resourceCache.revalidate(MENU_KEY, fetchMenu);
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const handle = idle ? idle(run) : window.setTimeout(run, 1200);
+    return () => {
+      if (!idle) window.clearTimeout(handle);
+    };
+  }, []);
+  const { favoriteCount, isReady: favoritesReady } = useFavorites();
+  const { itemCount, isReady: cartReady } = useCart();
+  // Counters stay hidden until the real number is known, so they never
+  // flash 0 (or a stale number) and then jump.
+  const cartCount = cartReady ? itemCount : 0;
+
+  const loginHref = buildLoginHref(pathname, "login");
+  const signupHref = buildLoginHref(pathname, "signup");
+
+  // Old links of the form /?admin_auth_required=1&redirect=/admin/... (from
+  // before login had its own page) are forwarded to /login once, so
+  // bookmarks and emails sent earlier keep working.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("admin_auth_required") !== "1") return;
-
     const redirectTarget = params.get("redirect");
-    authModal.openLogin(redirectTarget ?? undefined);
-
-    // Strip the params so refreshing or sharing the URL doesn't
-    // re-trigger the modal, and so the URL doesn't stay cluttered.
-    params.delete("admin_auth_required");
-    params.delete("redirect");
-    const cleanedQuery = params.toString();
-    router.replace(
-      cleanedQuery ? `${pathname}?${cleanedQuery}` : pathname,
-      { scroll: false }
-    );
-    // Intentionally runs once on mount only — this is a one-time
-    // "how did I get here" check, not something that should re-fire
-    // as authModal's identity changes on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // No isHydrated gate here anymore: `user` starts as `null` on both
-  // the server and the client's very first render (see
-  // AuthContext.tsx), so `isAuthenticated && user` below already
-  // renders the correct, hydration-safe "logged out" navbar
-  // immediately — no blank flash while waiting for hydration. Once the
-  // session-restore effect in AuthContext runs, this re-renders with
-  // the real logged-in state, same as any other post-hydration update.
-  //
-  // Previously this returned `null` until isHydrated flipped true,
-  // which meant the ENTIRE navbar vanished for a moment on every hard
-  // refresh — that's what was actually causing "lazy load" on refresh,
-  // not a data-loading issue.
+    const next = isSafeRedirectTarget(redirectTarget) && redirectTarget !== "/"
+      ? `/login?redirect=${encodeURIComponent(redirectTarget)}`
+      : "/login";
+    router.replace(next);
+  }, [router]);
 
   return (
     <header className={styles.navbar}>
       <div className={styles.inner}>
         <NavbarLogo />
 
-        <div className={styles.desktopLinks}></div>
+        <nav className={styles.desktopLinks} aria-label="Primary">
+          {PAGE_LINKS.map((link) => {
+            const isActive =
+              link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`${styles.navLink} ${isActive ? styles.navLinkActive : ""}`}
+                aria-current={isActive ? "page" : undefined}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
 
         <div className={styles.actions}>
-          <div className={styles.authGroup}>
-            {isAuthenticated && user ? (
-              <>
-                <FavoritesButton count={favoriteCount} />
-                <CartButton count={cartCount} />
-                <AvatarButton user={user} />
-              </>
-            ) : (
-              <>
-                <NavbarLoginButton onClick={() => authModal.openLogin()} />
-                <NavbarSignupButton onClick={authModal.openSignup} />
-                {isHomepage && <NavbarCTA />}
-              </>
+          {/* Own fixed-size slot, so signing in/out never shifts the header. */}
+          <span className={styles.favoritesSlot}>
+            {status === "authenticated" && user && (
+              <FavoritesButton count={favoritesReady ? favoriteCount : 0} />
             )}
-          </div>
+          </span>
+          <CartButton
+            count={cartCount}
+            isOpen={isCartOpen}
+            onToggle={() => setIsCartOpen((open) => !open)}
+          />
+
+          <AuthControls status={status} user={user} loginHref={loginHref} signupHref={signupHref} />
 
           <div className={styles.mobileOnly}>
-            {isAuthenticated && user && (
-              <>
-                <FavoritesButton count={favoriteCount} />
-                <CartButton count={cartCount} />
-              </>
-            )}
-
             <MobileMenuButton
               isOpen={isMenuOpen}
               onToggle={() => setIsMenuOpen((open) => !open)}
@@ -127,30 +118,16 @@ export default function Navbar() {
         </div>
       </div>
 
-      <MobileDrawer
-        isOpen={isMenuOpen}
-        onClose={() => setIsMenuOpen(false)}
-      >
+      <CartPanel isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
+
+      <MobileDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)}>
         <MobileNavLinks
+          isOpen={isMenuOpen}
           onNavigate={() => setIsMenuOpen(false)}
-          onOpenLogin={() => {
-            setIsMenuOpen(false);
-            authModal.openLogin();
-          }}
-          onOpenSignup={() => {
-            setIsMenuOpen(false);
-            authModal.openSignup();
-          }}
+          loginHref={loginHref}
+          signupHref={signupHref}
         />
       </MobileDrawer>
-
-      <AuthenticationModal
-        isOpen={authModal.isOpen}
-        view={authModal.view}
-        redirectTo={authModal.redirectTo}
-        onViewChange={authModal.setView}
-        onClose={authModal.close}
-      />
     </header>
   );
 }

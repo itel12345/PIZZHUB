@@ -4,6 +4,7 @@
 // premium badge, rating, price, and the full (unclamped) description.
 
 import type { Pizza } from "@/components/menu/hooks/useMenuFilters";
+import { formatCedis } from "@/lib/format";
 import styles from "./PizzaInformation.module.css";
 
 interface PizzaInformationProps {
@@ -30,7 +31,7 @@ export default function PizzaInformation({ pizza }: PizzaInformationProps) {
           </svg>
           {pizza.rating.toFixed(1)}
         </span>
-        <span className={styles.price}>GHS {pizza.price}</span>
+        <span className={styles.price}>{formatCedis(pizza.price)}</span>
       </div>
 
       <p className={styles.description}>{pizza.description}</p>

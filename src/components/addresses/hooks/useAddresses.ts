@@ -9,7 +9,9 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useAuth } from "@/components/auth/hooks/useAuth";
+import { privateKey, resourceCache, useCachedResource } from "@/lib/client-cache";
 import { getStoredAuthToken } from "@/components/auth";
 import type { AddressInput, AddressUpdateInput } from "@/lib/validation/address";
 import type { AddressDTO } from "@/lib/addresses";
@@ -39,48 +41,26 @@ interface UseAddressesResult {
 }
 
 export function useAddresses(): UseAddressesResult {
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
+  // Per-user cache entry: revisiting the page shows the saved addresses
+  // at once and refreshes them silently. `isLoading` is true only when
+  // nothing is cached yet.
+  const { user } = useAuth();
+  const key = user ? privateKey(user.id, "addresses") : null;
+  const { data, error, isLoading, refresh } = useCachedResource<Address[]>(key, async () => {
+    const response = await fetch("/api/addresses", { headers: authHeaders() });
+    if (!response.ok) throw new Error(`addresses ${response.status}`);
+    return ((await response.json()) as { addresses: Address[] }).addresses;
+  });
+  const addresses = useMemo(() => data ?? [], [data]);
+  const hasError = data === undefined && error !== null;
+  const retry = useCallback(() => void refresh(), [refresh]);
 
-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchAddresses() {
-      setIsLoading(true);
-      setHasError(false);
-
-      try {
-        const response = await fetch("/api/addresses", { headers: authHeaders() });
-        if (cancelled) return;
-
-        if (!response.ok) {
-          setHasError(true);
-          setAddresses([]);
-          return;
-        }
-
-        const data = (await response.json()) as { addresses: Address[] };
-        if (!cancelled) setAddresses(data.addresses);
-      } catch {
-        if (!cancelled) {
-          setHasError(true);
-          setAddresses([]);
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    }
-
-    void fetchAddresses();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [retryKey]);
+  const setAddresses = useCallback(
+    (next: Address[]) => {
+      if (key) resourceCache.setData(key, next);
+    },
+    [key]
+  );
 
   // Re-sorts the same way the server does (default first, then most
   // recently updated) so a set-default/add doesn't leave the list in
@@ -92,7 +72,7 @@ export function useAddresses(): UseAddressesResult {
         return b.updatedAt.localeCompare(a.updatedAt);
       })
     );
-  }, []);
+  }, [setAddresses]);
 
   const addAddress = useCallback(
     async (input: AddressInput) => {

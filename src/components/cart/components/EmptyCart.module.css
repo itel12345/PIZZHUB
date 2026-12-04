@@ -1,70 +1,7 @@
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 1.25rem;
-  max-width: 28rem;
-  margin: 0 auto;
-  padding: clamp(3rem, 8vw, 6rem) 1.5rem;
-}
-
-.illustration {
-  color: var(--color-orange);
-  opacity: 0.85;
-  margin-bottom: 0.5rem;
-}
-
-.heading {
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.description {
-  font-size: var(--text-base);
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-.browseButton {
-  margin-top: 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.875rem 2rem;
-  border-radius: 999px;
-  background: var(--color-orange);
-  color: var(--color-text-inverse);
-  font-weight: 600;
-  font-size: var(--text-sm);
-  text-decoration: none;
-  transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
-}
-
-.browseButton:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(255, 122, 0, 0.35);
-}
-
-.browseButton:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 3px;
-}
-
-.browseButton:active {
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .browseButton {
-    transition: none;
-  }
-
-  .browseButton:hover {
-    transform: none;
-  }
-}
+.emptyState { display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding: 3rem 1.5rem; text-align: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+.illustration { color: var(--color-text-secondary); }
+.illustration svg { width: 56px; height: 56px; }
+.heading { font-size: var(--text-2xl); }
+.description { font-size: var(--text-sm); color: var(--color-text-secondary); max-width: 24rem; }
+.browseButton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 0.5rem; padding: 0.65rem 1.75rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); font-weight: var(--font-semibold); }
+.browseButton:hover { background: var(--color-accent-hover); }

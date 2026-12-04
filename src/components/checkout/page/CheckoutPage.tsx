@@ -73,7 +73,7 @@ export function CheckoutPage({
    * app/checkout/page.tsx — see OrderReview for why. */
   initialSettings?: PublicSiteSettingsDTO;
 }) {
-  const { items, clearCart } = useCart();
+  const { items, isReady, clearCart } = useCart();
   const router = useRouter();
 
   const [formData, setFormData] = useState<CheckoutFormData>(INITIAL_FORM_DATA);
@@ -85,11 +85,13 @@ export function CheckoutPage({
   // Guard against checking out an empty cart. Runs after mount so it
   // doesn't fire during the cart's own hydration-from-storage effect.
   useEffect(() => {
-    if (items.length === 0 && !hasRedirected.current) {
+    // Only once the cart is actually known. Before that, items is [] for
+    // everyone, which used to bounce a signed-in customer to /cart on refresh.
+    if (isReady && items.length === 0 && !hasRedirected.current) {
       hasRedirected.current = true;
       router.replace("/cart");
     }
-  }, [items, router]);
+  }, [items, isReady, router]);
 
   const updateField = <K extends keyof CheckoutFormData>(
     field: K,
@@ -241,6 +243,21 @@ export function CheckoutPage({
       isSubmittingRef.current = false;
     }
   };
+
+  if (!isReady) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.container}>
+          <h1 className={styles.heading}>Checkout</h1>
+          <div role="status" aria-busy="true" style={{ minHeight: "60vh" }}>
+            <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }}>
+              Loading checkout…
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     // Redirect is in flight (see effect above) — render nothing.

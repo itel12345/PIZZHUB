@@ -4,22 +4,21 @@
 
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/auth";
 import { useAccountSettings } from "../hooks/useAccountSettings";
 import { useProfilePicture } from "../hooks/useProfilePicture";
 import { ProfilePictureSection } from "../components/settings/ProfilePictureSection";
-import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { MarketingSection } from "../components/settings/MarketingSection";
 import { SecuritySection } from "../components/settings/SecuritySection";
 import { DangerZoneSection } from "../components/settings/DangerZoneSection";
+import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
+import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
 import styles from "./SettingsPage.module.css";
 
 export function SettingsPage() {
-  const { user, isAuthenticated, isHydrated, logout, refreshToken, updateUser } = useAuth();
-  const router = useRouter();
+  const { user, logout, refreshToken, updateUser  } = useAuth();
+  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Fsettings");
   const {
     preferences,
     isLoading,
@@ -56,19 +55,15 @@ export function SettingsPage() {
     updateUser({ avatarUrl });
   };
 
-  useEffect(() => {
-    if (isHydrated && !isAuthenticated) {
-      router.replace("/");
-    }
-  }, [isHydrated, isAuthenticated, router]);
 
   const handleAccountDeleted = () => {
-    logout();
-    router.push("/");
+    // The server already deleted the session; logout() clears this
+    // browser's user data and redirects to "/".
+    void logout();
   };
 
-  if (!isHydrated || !isAuthenticated || !user) {
-    return null;
+  if (authStatus !== "authenticated" || !user) {
+    return <AccountPageSkeleton />;
   }
 
   return (
@@ -89,7 +84,6 @@ export function SettingsPage() {
           removeAvatar={removeAvatar}
           onChanged={handleAvatarChanged}
         />
-        <AppearanceSection />
 
         <MarketingSection
           preferences={preferences}

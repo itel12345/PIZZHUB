@@ -1,41 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 
 import { useFavorites } from "../hooks/useFavorites";
+import { useCachedResource } from "@/lib/client-cache";
+import { MENU_KEY, MENU_PERSIST_KEY, fetchMenu, isPizzaList } from "@/components/menu/menuResource";
+import PizzaGridSkeleton from "@/components/menu/PizzaGrid/PizzaGridSkeleton";
 import PizzaCard from "@/components/menu/PizzaCard/PizzaCard";
 import type { Pizza } from "@/components/menu/hooks/useMenuFilters";
 
 import styles from "./FavoritesPage.module.css";
 
 export default function FavoritesPage() {
-  const { favorites, favoriteCount } = useFavorites();
+  const { favorites, favoriteCount, isReady: favoritesReady } = useFavorites();
 
-  const [pizzas, setPizzas] = useState<Pizza[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadPizzas() {
-      try {
-        const response = await fetch("/api/pizzas");
-
-        if (!response.ok) {
-          throw new Error("Failed to load pizzas.");
-        }
-
-        const data = await response.json();
-
-        setPizzas(data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadPizzas();
-  }, []);
+  // The same cached menu the Menu page uses: shown instantly on revisit,
+  // skeleton only while nothing is cached, failures shown (not hidden).
+  const { data, error, isLoading: menuLoading, refresh } = useCachedResource<Pizza[]>(MENU_KEY, fetchMenu, {
+    persistKey: MENU_PERSIST_KEY,
+    validate: isPizzaList,
+    staleMs: 15_000,
+  });
+  const loading = menuLoading || !favoritesReady;
+  const pizzas = useMemo(() => data ?? [], [data]);
+  const loadError = data === undefined && error !== null;
 
   const favoritePizzas = useMemo(() => {
     return pizzas.filter((pizza) =>
@@ -56,7 +45,9 @@ export default function FavoritesPage() {
           </h1>
 
           <p className={styles.subtitle}>
-            {favoriteCount > 0
+            {!favoritesReady
+              ? "\u00A0"
+              : favoriteCount > 0
               ? `${favoriteCount} pizza${
                   favoriteCount === 1 ? "" : "s"
                 } saved for later.`
@@ -65,18 +56,22 @@ export default function FavoritesPage() {
         </header>
 
         {loading ? (
-          <div className={styles.empty}>
-            Loading...
+          <PizzaGridSkeleton count={4} />
+        ) : loadError ? (
+          <div className={styles.empty} role="alert">
+            <p>We couldn&apos;t load your favorites right now.</p>
+            <button type="button" className={styles.emptyCta} onClick={() => void refresh()}>
+              Try again
+            </button>
           </div>
         ) : favoritePizzas.length === 0 ? (
           <EmptyState />
         ) : (
           <div className={styles.grid}>
-            {favoritePizzas.map((pizza, index) => (
+            {favoritePizzas.map((pizza) => (
               <PizzaCard
                 key={pizza.id}
                 pizza={pizza}
-                index={index}
               />
             ))}
           </div>

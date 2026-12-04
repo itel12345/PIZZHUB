@@ -53,11 +53,10 @@ export default function RelatedPizzas({
       </h2>
 
       <div className={styles.grid}>
-        {related.map((pizza, index) => (
+        {related.map((pizza) => (
           <PizzaCard
             key={pizza.id}
             pizza={pizza}
-            index={index}
           />
         ))}
       </div>

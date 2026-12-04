@@ -43,8 +43,7 @@ export function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/admin")) {
       return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
     }
-    const signInUrl = new URL("/", request.url);
-    signInUrl.searchParams.set("admin_auth_required", "1");
+    const signInUrl = new URL("/login", request.url);
     // Preserve where the admin was headed so login can send them back.
     signInUrl.searchParams.set("redirect", pathname + search);
     return NextResponse.redirect(signInUrl);

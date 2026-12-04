@@ -24,14 +24,27 @@ interface CartPageProps {
  * container shows through, matching Menu/PizzaDetails/Favorites pages.
  */
 export function CartPage({ initialSettings }: CartPageProps) {
-  const { items } = useCart();
+  const { items, isReady } = useCart();
 
   return (
     <div className={styles.page}>
       <div className={styles.container}>
         <h1 className={styles.heading}>Shopping Cart</h1>
 
-        {items.length === 0 ? (
+        {!isReady ? (
+          // Not known yet: never claim the cart is empty (or show a stale
+          // one). Same two-column footprint as the loaded cart.
+          <div className={styles.layout} role="status" aria-busy="true">
+            <span className={styles.srOnly}>Loading your cart…</span>
+            <div className={styles.itemsColumn} aria-hidden="true">
+              <div className={styles.skeletonRow} />
+              <div className={styles.skeletonRow} />
+            </div>
+            <div className={styles.summaryColumn} aria-hidden="true">
+              <div className={styles.skeletonSummary} />
+            </div>
+          </div>
+        ) : items.length === 0 ? (
           <EmptyCart />
         ) : (
           <div className={styles.layout}>

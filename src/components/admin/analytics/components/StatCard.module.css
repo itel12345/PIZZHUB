@@ -22,9 +22,9 @@
 }
 
 .accent {
-  border-color: rgba(255, 122, 0, 0.35);
+  border-color: rgba(200, 30, 43, 0.35);
 }
 
 .accent .value {
-  color: var(--color-orange);
+  color: var(--color-accent);
 }

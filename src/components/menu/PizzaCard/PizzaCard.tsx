@@ -6,16 +6,18 @@ import Link from "next/link";
 import FavoriteButton from "./FavoriteButton";
 import { useFavorites } from "@/components/favorites";
 import { useCart, useCartToast } from "@/components/cart";
+import { formatCedis } from "@/lib/format";
 import styles from "./PizzaCard.module.css";
 import type { Pizza } from "../hooks/useMenuFilters";
 
 interface PizzaCardProps {
   pizza: Pizza;
-  index: number;
+  /** Above-the-fold cards load eagerly; everything else is lazy. */
+  priority?: boolean;
 }
 
-export default function PizzaCard({ pizza, index }: PizzaCardProps) {
-  const [quantity, setQuantity] = useState(1);
+export default function PizzaCard({ pizza, priority = false }: PizzaCardProps) {
+  const soldOut = !pizza.isAvailable;
   const [added, setAdded] = useState(false);
 
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -23,6 +25,7 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
   const { showAddedToast, showQuantityUpdatedToast } = useCartToast();
 
   const handleAdd = async () => {
+    if (soldOut) return;
     // CartContext.addToCart already handles both guest (localStorage)
     // and authenticated (server) modes internally — it decides which
     // one to use, not this component. The manual fetch that used to
@@ -50,7 +53,7 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
         image: pizza.image,
         price: pizza.price,
       },
-      quantity
+      1
     );
 
     // Toast only fires on a real, confirmed success — CartContext's
@@ -91,7 +94,6 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
       <Link
         href={`/menu/${pizza.id}`}
         className={styles.cardLink}
-        aria-label={`View details for ${pizza.name}`}
       >
         <div className={styles.imageWrapper}>
           <Image
@@ -100,7 +102,10 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className={styles.image}
+            priority={priority}
           />
+
+          {soldOut && <span className={styles.soldOutBadge}>Sold Out</span>}
 
           {pizza.isPremium && (
             <span className={styles.badge}>
@@ -110,9 +115,6 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
         </div>
 
         <div className={styles.info}>
-          <span className={styles.number}>
-            No. {String(index + 1).padStart(2, "0")}
-          </span>
 
           <h3 className={styles.name}>{pizza.name}</h3>
 
@@ -120,85 +122,37 @@ export default function PizzaCard({ pizza, index }: PizzaCardProps) {
             {pizza.description}
           </p>
 
-          <ul className={styles.ingredients}>
-            {pizza.ingredients.map((ingredient, i) => (
-              <li
-                key={ingredient}
-                className={styles.ingredient}
-              >
-                {ingredient}
 
-                {i < pizza.ingredients.length - 1 && (
-                  <span className={styles.dot}>
-                    ·
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-
-          <div className={styles.meta}>
-            <span className={styles.rating}>
-              <svg
-                viewBox="0 0 24 24"
-                className={styles.star}
-                aria-hidden="true"
-              >
-                <path
-                  d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6L12 2z"
-                  fill="currentColor"
-                />
-              </svg>
-
-              {pizza.rating.toFixed(1)}
-            </span>
-
-            <span className={styles.price}>
-              GHS {pizza.price}
-            </span>
-          </div>
+          <span className={styles.rating}>
+            <svg viewBox="0 0 24 24" className={styles.star} aria-hidden="true">
+              <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6L12 2z" fill="currentColor" />
+            </svg>
+            {pizza.rating.toFixed(1)}
+          </span>
         </div>
       </Link>
 
       <div className={styles.actionsWrapper}>
         <div className={styles.actions}>
-          <div className={styles.stepper}>
-            <button
-              type="button"
-              className={styles.stepperButton}
-              onClick={() =>
-                setQuantity((q) => Math.max(1, q - 1))
-              }
-            >
-              −
-            </button>
-
-            <span
-              className={styles.quantity}
-              aria-live="polite"
-            >
-              {quantity}
-            </span>
-
-            <button
-              type="button"
-              className={styles.stepperButton}
-              onClick={() =>
-                setQuantity((q) => Math.min(9, q + 1))
-              }
-            >
-              +
-            </button>
-          </div>
-
+          <span className={styles.price}>{formatCedis(pizza.price)}</span>
           <button
             type="button"
-            className={`${styles.addButton} ${
-              added ? styles.addButtonActive : ""
-            }`}
+            className={`${styles.addButton} ${added ? styles.addButtonActive : ""}`}
             onClick={handleAdd}
+            disabled={soldOut}
+            aria-label={
+              soldOut
+                ? `${pizza.name} is sold out`
+                : added
+                  ? `${pizza.name} added to cart`
+                  : `Add ${pizza.name} to cart`
+            }
           >
-            {added ? "Added" : "Add to Cart"}
+            {added ? (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l2.4 12.2a2 2 0 002 1.8h8.2a2 2 0 002-1.6L21 8H6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="9.5" cy="20.5" r="1.4" fill="currentColor" /><circle cx="17.5" cy="20.5" r="1.4" fill="currentColor" /></svg>
+            )}
           </button>
         </div>
       </div>

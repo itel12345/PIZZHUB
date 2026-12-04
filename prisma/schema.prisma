@@ -44,6 +44,13 @@ model Pizza {
   ingredients String[]
   isPremium   Boolean  @default(false)
 
+  // Soft delete. Archived pizzas vanish from the public menu, the admin
+  // product list, carts and checkout, but the row stays so historical
+  // OrderItem rows (and analytics built on them) keep their foreign key.
+  isArchived  Boolean  @default(false)
+  // Sold-out switch. false = still listed, but cannot be bought.
+  isAvailable Boolean  @default(true)
+
   createdAt   DateTime @default(now())
 
   cartItems   CartItem[]

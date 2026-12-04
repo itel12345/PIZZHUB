@@ -15,7 +15,7 @@ export default function About() {
       <main>
         <AboutPage />
       </main>
-      <Footer />
+      <Footer showCta />
     </>
   );
 }

@@ -1,11 +1,6 @@
-// src/components/admin/layout/AdminHeader/AdminHeader.tsx
-//
-// Reuses MobileMenuButton from the storefront Navbar rather than
-// building a second hamburger icon — same component, same visuals,
-// controlled here by AdminShell's drawer state.
-
 "use client";
 
+import Link from "next/link";
 import MobileMenuButton from "@/components/layout/Navbar/MobileMenuButton";
 import styles from "./AdminHeader.module.css";
 
@@ -20,10 +15,8 @@ export default function AdminHeader({ isMenuOpen, onMenuClick }: AdminHeaderProp
       <div className={styles.menuButtonWrapper}>
         <MobileMenuButton isOpen={isMenuOpen} onToggle={onMenuClick} />
       </div>
-
-      <div className={styles.userArea}>
-        <span className={styles.userName}>Admin</span>
-      </div>
+      <span className={styles.userName}>Admin</span>
+      <Link href="/" className={styles.storeLink}>View store</Link>
     </header>
   );
 }

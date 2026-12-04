@@ -16,13 +16,15 @@ import {
   deleteUserAccount,
   InvalidCurrentPasswordError,
   AdminAccountProtectedError,
+  ActiveOrdersError,
+  AccountDeletionConflictError,
 } from "@/lib/account";
 
 export async function DELETE(request: NextRequest) {
   try {
     const { userId } = await requireUser(request);
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const result = deleteAccountSchema.safeParse(body);
 
     if (!result.success) {
@@ -51,6 +53,14 @@ export async function DELETE(request: NextRequest) {
 
     if (error instanceof InvalidCurrentPasswordError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    if (error instanceof ActiveOrdersError) {
+      return NextResponse.json({ error: error.message, code: "ACTIVE_ORDERS" }, { status: 409 });
+    }
+
+    if (error instanceof AccountDeletionConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
 
     if (error instanceof AdminAccountProtectedError) {

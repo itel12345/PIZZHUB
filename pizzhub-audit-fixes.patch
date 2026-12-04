@@ -1,0 +1,1871 @@
+diff --git a/package.json b/package.json
+index c4a7fff..bf1fc9f 100644
+--- a/package.json
++++ b/package.json
+@@ -3,11 +3,13 @@
+   "version": "0.1.0",
+   "private": true,
+   "scripts": {
++    "predev": "prisma generate",
+     "dev": "next dev",
++    "prebuild": "prisma generate",
+     "build": "next build",
+     "start": "next start",
+     "lint": "eslint",
+-    "test": "node --require ./tests/server-only-stub.cjs --import tsx --test --test-reporter=spec tests/*.test.ts",
++    "test": "node --require ./tests/server-only-stub.cjs --require ./tests/css-modules-stub.cjs --import tsx --test --test-reporter=spec tests/*.test.ts",
+     "seed": "tsx prisma/seed.ts"
+   },
+   "dependencies": {
+diff --git a/src/components/addresses/hooks/useAddresses.ts b/src/components/addresses/hooks/useAddresses.ts
+index 1aadfa4..412f23e 100644
+--- a/src/components/addresses/hooks/useAddresses.ts
++++ b/src/components/addresses/hooks/useAddresses.ts
+@@ -9,7 +9,9 @@
+ 
+ "use client";
+ 
+-import { useCallback, useEffect, useState } from "react";
++import { useCallback, useMemo } from "react";
++import { useAuth } from "@/components/auth/hooks/useAuth";
++import { privateKey, resourceCache, useCachedResource } from "@/lib/client-cache";
+ import { getStoredAuthToken } from "@/components/auth";
+ import type { AddressInput, AddressUpdateInput } from "@/lib/validation/address";
+ import type { AddressDTO } from "@/lib/addresses";
+@@ -39,48 +41,26 @@ interface UseAddressesResult {
+ }
+ 
+ export function useAddresses(): UseAddressesResult {
+-  const [addresses, setAddresses] = useState<Address[]>([]);
+-  const [isLoading, setIsLoading] = useState(true);
+-  const [hasError, setHasError] = useState(false);
+-  const [retryKey, setRetryKey] = useState(0);
+-
+-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+-
+-  useEffect(() => {
+-    let cancelled = false;
+-
+-    async function fetchAddresses() {
+-      setIsLoading(true);
+-      setHasError(false);
+-
+-      try {
+-        const response = await fetch("/api/addresses", { headers: authHeaders() });
+-        if (cancelled) return;
+-
+-        if (!response.ok) {
+-          setHasError(true);
+-          setAddresses([]);
+-          return;
+-        }
+-
+-        const data = (await response.json()) as { addresses: Address[] };
+-        if (!cancelled) setAddresses(data.addresses);
+-      } catch {
+-        if (!cancelled) {
+-          setHasError(true);
+-          setAddresses([]);
+-        }
+-      } finally {
+-        if (!cancelled) setIsLoading(false);
+-      }
+-    }
+-
+-    void fetchAddresses();
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [retryKey]);
++  // Per-user cache entry: revisiting the page shows the saved addresses
++  // at once and refreshes them silently. `isLoading` is true only when
++  // nothing is cached yet.
++  const { user } = useAuth();
++  const key = user ? privateKey(user.id, "addresses") : null;
++  const { data, error, isLoading, refresh } = useCachedResource<Address[]>(key, async () => {
++    const response = await fetch("/api/addresses", { headers: authHeaders() });
++    if (!response.ok) throw new Error(`addresses ${response.status}`);
++    return ((await response.json()) as { addresses: Address[] }).addresses;
++  });
++  const addresses = useMemo(() => data ?? [], [data]);
++  const hasError = data === undefined && error !== null;
++  const retry = useCallback(() => void refresh(), [refresh]);
++
++  const setAddresses = useCallback(
++    (next: Address[]) => {
++      if (key) resourceCache.setData(key, next);
++    },
++    [key]
++  );
+ 
+   // Re-sorts the same way the server does (default first, then most
+   // recently updated) so a set-default/add doesn't leave the list in
+@@ -92,7 +72,7 @@ export function useAddresses(): UseAddressesResult {
+         return b.updatedAt.localeCompare(a.updatedAt);
+       })
+     );
+-  }, []);
++  }, [setAddresses]);
+ 
+   const addAddress = useCallback(
+     async (input: AddressInput) => {
+diff --git a/src/components/auth/context/AuthContext.tsx b/src/components/auth/context/AuthContext.tsx
+index 142ef0e..ae06caf 100644
+--- a/src/components/auth/context/AuthContext.tsx
++++ b/src/components/auth/context/AuthContext.tsx
+@@ -32,11 +32,29 @@ import {
+ } from "react";
+ import type { AuthUser } from "../types/auth";
+ import { isTrustedAvatarUrl } from "@/lib/avatar-url";
++import { resourceCache } from "@/lib/client-cache";
++
++/**
++ * The three states every auth-dependent component must handle explicitly:
++ *   "loading"         - the stored session has not been read yet (the server
++ *                       render and the first client render are always this).
++ *                       Render a fixed-size placeholder, NEVER sign-in UI.
++ *   "authenticated"   - there is a user.
++ *   "unauthenticated" - hydrated and there is no user.
++ */
++export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
++
++export function deriveAuthStatus(isHydrated: boolean, user: AuthUser | null): AuthStatus {
++  if (!isHydrated) return "loading";
++  return user ? "authenticated" : "unauthenticated";
++}
+ 
+ export interface AuthContextValue {
+   user: AuthUser | null;
++  /** Prefer `status`; this is false while loading too. */
+   isAuthenticated: boolean;
+   isHydrated: boolean;
++  status: AuthStatus;
+   login: (user: AuthUser, token: string) => void;
+   /**
+    * Revokes the session on the server, clears everything user-specific in
+@@ -140,6 +158,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
+     } catch {
+       // Ignore storage errors.
+     }
++    // In-memory copies of this account's orders/addresses/notifications.
++    resourceCache.clearPrivate();
+     setUser(null);
+   }, []);
+ 
+@@ -235,6 +255,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
+   // the server set an HttpOnly session cookie on the login response.
+   const login = useCallback((nextUser: AuthUser) => {
+     const safeUser = withRenderableAvatar(nextUser);
++    // A new login must never see the previous account's cached data.
++    resourceCache.clearPrivate();
+ 
+     try {
+       window.localStorage.removeItem(TOKEN_KEY);
+@@ -304,6 +326,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
+       user,
+       isAuthenticated: user !== null,
+       isHydrated,
++      status: deriveAuthStatus(isHydrated, user),
+       login,
+       logout,
+       refreshToken,
+diff --git a/src/components/auth/context/index.ts b/src/components/auth/context/index.ts
+index 355b9e8..483609a 100644
+--- a/src/components/auth/context/index.ts
++++ b/src/components/auth/context/index.ts
+@@ -1,4 +1,5 @@
+ export { AuthContext, AuthProvider } from "./AuthContext";
+-export type { AuthContextValue } from "./AuthContext";
++export type { AuthContextValue, AuthStatus } from "./AuthContext";
++export { deriveAuthStatus } from "./AuthContext";
+ 
+ export { useAuth } from "../hooks/useAuth";
+\ No newline at end of file
+diff --git a/src/components/auth/hooks/useRequireAuth.ts b/src/components/auth/hooks/useRequireAuth.ts
+new file mode 100644
+index 0000000..f872c77
+--- /dev/null
++++ b/src/components/auth/hooks/useRequireAuth.ts
+@@ -0,0 +1,22 @@
++// Guard for signed-in-only pages. Implements the strict three-state
++// pattern: nothing redirects while the stored session is still being read
++// ("loading"), and the caller renders a skeleton instead of a blank page
++// or a redirect flash.
++
++"use client";
++
++import { useEffect } from "react";
++import { useRouter } from "next/navigation";
++import { useAuth } from "./useAuth";
++import type { AuthStatus } from "../context/AuthContext";
++
++export function useRequireAuth(redirectTo: string): AuthStatus {
++  const { status } = useAuth();
++  const router = useRouter();
++
++  useEffect(() => {
++    if (status === "unauthenticated") router.replace(redirectTo);
++  }, [status, redirectTo, router]);
++
++  return status;
++}
+diff --git a/src/components/effects/BackgroundIngredients.module.css b/src/components/effects/BackgroundIngredients.module.css
+index e9a7fe2..cd4bbe2 100644
+--- a/src/components/effects/BackgroundIngredients.module.css
++++ b/src/components/effects/BackgroundIngredients.module.css
+@@ -1,4 +1,4 @@
+ .layer { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; display: none; }
+-.piece { position: absolute; display: block; opacity: 0.9; }
++.piece { position: absolute; display: block; opacity: 0.9; transform-origin: center; }
+ /* Edges are only free on wide screens; below this the pieces would sit behind text. */
+ @media (min-width: 1200px) { .layer { display: block; } }
+diff --git a/src/components/effects/BackgroundIngredients.tsx b/src/components/effects/BackgroundIngredients.tsx
+index a58bd7f..d44c5e6 100644
+--- a/src/components/effects/BackgroundIngredients.tsx
++++ b/src/components/effects/BackgroundIngredients.tsx
+@@ -1,12 +1,15 @@
+ "use client";
+ 
+ import { usePathname } from "next/navigation";
+-import SafeImage from "@/components/home/SafeImage";
++import Image from "next/image";
+ import { HOME_ASSETS } from "@/lib/home-assets";
+ import styles from "./BackgroundIngredients.module.css";
+ 
+ interface Piece {
+   src: string;
++  /** Real intrinsic size of the file, so the box is reserved before it loads. */
++  w: number;
++  h: number;
+   side: "left" | "right";
+   top: string;
+   size: number;
+@@ -16,12 +19,12 @@ interface Piece {
+ // Scattered along both page edges. Static: no animation, no blur/filter, so
+ // it costs one cheap fixed layer (see black-screen-fix.patch for why).
+ const PIECES: Piece[] = [
+-  { src: HOME_ASSETS.basil, side: "left", top: "6%", size: 150, rotate: -20 },
+-  { src: HOME_ASSETS.chili, side: "left", top: "38%", size: 130, rotate: 25 },
+-  { src: HOME_ASSETS.peppercorns, side: "left", top: "70%", size: 120, rotate: 0 },
+-  { src: HOME_ASSETS.chili, side: "right", top: "12%", size: 130, rotate: -35 },
+-  { src: HOME_ASSETS.basil, side: "right", top: "48%", size: 150, rotate: 30 },
+-  { src: HOME_ASSETS.peppercorns, side: "right", top: "78%", size: 120, rotate: 15 },
++  { src: HOME_ASSETS.basil, w: 1250, h: 599, side: "left", top: "6%", size: 150, rotate: -20 },
++  { src: HOME_ASSETS.chili, w: 4096, h: 4096, side: "left", top: "38%", size: 130, rotate: 25 },
++  { src: HOME_ASSETS.peppercorns, w: 3340, h: 3312, side: "left", top: "70%", size: 120, rotate: 0 },
++  { src: HOME_ASSETS.chili, w: 4096, h: 4096, side: "right", top: "12%", size: 130, rotate: -35 },
++  { src: HOME_ASSETS.basil, w: 1250, h: 599, side: "right", top: "48%", size: 150, rotate: 30 },
++  { src: HOME_ASSETS.peppercorns, w: 3340, h: 3312, side: "right", top: "78%", size: 120, rotate: 15 },
+ ];
+ 
+ export default function BackgroundIngredients() {
+@@ -40,18 +43,21 @@ export default function BackgroundIngredients() {
+             top: piece.top,
+             [piece.side]: "-2%",
+             width: `clamp(${Math.round(piece.size * 0.6)}px, ${piece.size / 14}vw, ${piece.size}px)`,
++            // Reserve the real shape (not a square) so nothing resizes, and
++            // the rotation pivot never moves, when the image arrives.
++            aspectRatio: `${piece.w} / ${piece.h}`,
+             transform: `rotate(${piece.rotate}deg)`,
+           }}
+         >
+-          <SafeImage
++          <Image
+             src={piece.src}
+             alt=""
+-            width={piece.size * 2}
+-            height={piece.size * 2}
++            width={piece.w}
++            height={piece.h}
+             sizes="170px"
+-            loading="lazy"
+-            decoding="sync"
+-            style={{ width: "100%", height: "auto" }}
++            loading="eager"
++            fetchPriority="low"
++            style={{ width: "100%", height: "100%" }}
+           />
+         </span>
+       ))}
+diff --git a/src/components/favorites/page/FavoritesPage.tsx b/src/components/favorites/page/FavoritesPage.tsx
+index 78bc091..0bd29fc 100644
+--- a/src/components/favorites/page/FavoritesPage.tsx
++++ b/src/components/favorites/page/FavoritesPage.tsx
+@@ -1,9 +1,12 @@
+ "use client";
+ 
+-import { useEffect, useMemo, useState } from "react";
++import { useMemo } from "react";
+ import Link from "next/link";
+ 
+ import { useFavorites } from "../hooks/useFavorites";
++import { useCachedResource } from "@/lib/client-cache";
++import { MENU_KEY, MENU_PERSIST_KEY, fetchMenu, isPizzaList } from "@/components/menu/menuResource";
++import PizzaGridSkeleton from "@/components/menu/PizzaGrid/PizzaGridSkeleton";
+ import PizzaCard from "@/components/menu/PizzaCard/PizzaCard";
+ import type { Pizza } from "@/components/menu/hooks/useMenuFilters";
+ 
+@@ -12,30 +15,15 @@ import styles from "./FavoritesPage.module.css";
+ export default function FavoritesPage() {
+   const { favorites, favoriteCount } = useFavorites();
+ 
+-  const [pizzas, setPizzas] = useState<Pizza[]>([]);
+-  const [loading, setLoading] = useState(true);
+-
+-  useEffect(() => {
+-    async function loadPizzas() {
+-      try {
+-        const response = await fetch("/api/pizzas");
+-
+-        if (!response.ok) {
+-          throw new Error("Failed to load pizzas.");
+-        }
+-
+-        const data = await response.json();
+-
+-        setPizzas(data);
+-      } catch (error) {
+-        console.error(error);
+-      } finally {
+-        setLoading(false);
+-      }
+-    }
+-
+-    loadPizzas();
+-  }, []);
++  // The same cached menu the Menu page uses: shown instantly on revisit,
++  // skeleton only while nothing is cached, failures shown (not hidden).
++  const { data, error, isLoading: loading, refresh } = useCachedResource<Pizza[]>(MENU_KEY, fetchMenu, {
++    persistKey: MENU_PERSIST_KEY,
++    validate: isPizzaList,
++    staleMs: 15_000,
++  });
++  const pizzas = useMemo(() => data ?? [], [data]);
++  const loadError = data === undefined && error !== null;
+ 
+   const favoritePizzas = useMemo(() => {
+     return pizzas.filter((pizza) =>
+@@ -65,8 +53,13 @@ export default function FavoritesPage() {
+         </header>
+ 
+         {loading ? (
+-          <div className={styles.empty}>
+-            Loading...
++          <PizzaGridSkeleton count={4} />
++        ) : loadError ? (
++          <div className={styles.empty} role="alert">
++            <p>We couldn&apos;t load your favorites right now.</p>
++            <button type="button" className={styles.emptyCta} onClick={() => void refresh()}>
++              Try again
++            </button>
+           </div>
+         ) : favoritePizzas.length === 0 ? (
+           <EmptyState />
+diff --git a/src/components/home/HomeTopBar.tsx b/src/components/home/HomeTopBar.tsx
+index 45061b7..889122a 100644
+--- a/src/components/home/HomeTopBar.tsx
++++ b/src/components/home/HomeTopBar.tsx
+@@ -1,10 +1,11 @@
+ "use client";
+ 
+-import { useEffect, useState } from "react";
++import { useState } from "react";
+ import Link from "next/link";
+ import Image from "next/image";
+ import { useAuth } from "@/components/auth/context";
+ import { getStoredAuthToken } from "@/components/auth";
++import { privateKey, useCachedResource } from "@/lib/client-cache";
+ import { useCart, useCartToast } from "@/components/cart";
+ import type { Pizza } from "@/lib/pizza";
+ import type { OrderDTO } from "@/lib/orders";
+@@ -17,39 +18,37 @@ import styles from "./HomeTopBar.module.css";
+  * (GET /api/orders) priced from the live menu. No delivery-time promise.
+  */
+ export default function HomeTopBar({ pizzas }: { pizzas: Pizza[] }) {
+-  const { isAuthenticated } = useAuth();
++  const { status, user } = useAuth();
++  const isAuthenticated = status === "authenticated";
+   const { addToCart } = useCart();
+   const { showAddedToast } = useCartToast();
+-  const [address, setAddress] = useState<AddressDTO | null>(null);
+-  const [lastOrder, setLastOrder] = useState<OrderDTO | null>(null);
+   const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
+ 
+-  useEffect(() => {
+-    if (!isAuthenticated) return;
+-    let cancelled = false;
++  // Shared, per-user cache: coming back to the homepage renders the saved
++  // address and "Order Again" immediately and refreshes them silently.
++  const userId = isAuthenticated && user ? user.id : null;
++  const authHeaders = (): HeadersInit => {
+     const token = getStoredAuthToken();
+-    const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+-
+-    fetch("/api/addresses", { headers })
+-      .then((r) => (r.ok ? (r.json() as Promise<{ addresses: AddressDTO[] }>) : null))
+-      .then((data) => {
+-        if (cancelled || !data) return;
+-        setAddress(data.addresses.find((a) => a.isDefault) ?? data.addresses[0] ?? null);
+-      })
+-      .catch(() => {});
+-
+-    fetch("/api/orders?page=1&pageSize=5", { headers })
+-      .then((r) => (r.ok ? (r.json() as Promise<{ orders: OrderDTO[] }>) : null))
+-      .then((data) => {
+-        if (cancelled || !data) return;
+-        setLastOrder(data.orders.find((o) => o.status !== "cancelled") ?? null);
+-      })
+-      .catch(() => {});
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [isAuthenticated]);
++    return token ? { Authorization: `Bearer ${token}` } : {};
++  };
++  const { data: addresses } = useCachedResource<AddressDTO[]>(
++    userId ? privateKey(userId, "addresses") : null,
++    async () => {
++      const response = await fetch("/api/addresses", { headers: authHeaders() });
++      if (!response.ok) throw new Error(`addresses ${response.status}`);
++      return ((await response.json()) as { addresses: AddressDTO[] }).addresses;
++    }
++  );
++  const { data: recentOrders } = useCachedResource<OrderDTO[]>(
++    userId ? privateKey(userId, "orders:recent") : null,
++    async () => {
++      const response = await fetch("/api/orders?page=1&pageSize=5", { headers: authHeaders() });
++      if (!response.ok) throw new Error(`orders ${response.status}`);
++      return ((await response.json()) as { orders: OrderDTO[] }).orders;
++    }
++  );
++  const address = addresses ? (addresses.find((a) => a.isDefault) ?? addresses[0] ?? null) : null;
++  const lastOrder = recentOrders ? (recentOrders.find((o) => o.status !== "cancelled") ?? null) : null;
+ 
+   const menuById = new Map(pizzas.map((p) => [String(p.dbId), p]));
+   const reorderable = isAuthenticated && lastOrder
+@@ -86,6 +85,10 @@ export default function HomeTopBar({ pizzas }: { pizzas: Pizza[] }) {
+           </svg>
+           {addressText ? (
+             <Link href="/profile/addresses" className={styles.addressLink}>{addressText}</Link>
++          ) : status === "loading" ? (
++            // Reserves the link's line while the session is read, so the
++            // sign-in prompt never flashes for a signed-in customer.
++            <span className={styles.addressLink} aria-hidden="true">&nbsp;</span>
+           ) : (
+             <Link href={isAuthenticated ? "/profile/addresses" : "/login?redirect=/"} className={styles.addressLink}>
+               {isAuthenticated ? "Add a delivery address" : "Sign in to save a delivery address"}
+diff --git a/src/components/layout/NavActions/MobileNavLinks.module.css b/src/components/layout/NavActions/MobileNavLinks.module.css
+index 6a6d7b1..2a696cd 100644
+--- a/src/components/layout/NavActions/MobileNavLinks.module.css
++++ b/src/components/layout/NavActions/MobileNavLinks.module.css
+@@ -403,4 +403,5 @@
+   .logoutRow {
+     transition: none;
+   }
+-}
+\ No newline at end of file
++}
++.authPlaceholder { display: block; width: 100%; min-height: 3.25rem; border-radius: var(--radius-pill); background: var(--color-elevated); opacity: 0.55; }
+diff --git a/src/components/layout/NavActions/MobileNavLinks.tsx b/src/components/layout/NavActions/MobileNavLinks.tsx
+index bea3876..0cfa602 100644
+--- a/src/components/layout/NavActions/MobileNavLinks.tsx
++++ b/src/components/layout/NavActions/MobileNavLinks.tsx
+@@ -45,7 +45,7 @@ export default function MobileNavLinks({
+   signupHref = "/login?view=signup",
+ }: MobileNavLinksProps): import("react").JSX.Element {
+   const pathname = usePathname();
+-  const { isAuthenticated, user, logout } = useAuth();
++  const { status, user, logout } = useAuth();
+   const { isAccountPanelOpen, openAccountPanel, closeAccountPanel } =
+     useAccountPanel();
+ 
+@@ -117,7 +117,13 @@ export default function MobileNavLinks({
+ 
+             <div className={styles.divider} aria-hidden="true" />
+ 
+-            {isAuthenticated && user ? (
++            {status === "loading" ? (
++              // Same box as the real controls: never sign-in UI while the
++              // stored session is still being read.
++              <div className={styles.authSection} aria-hidden="true" data-testid="auth-placeholder">
++                <span className={styles.authPlaceholder} />
++              </div>
++            ) : status === "authenticated" && user ? (
+               <div className={styles.authSection}>
+                 <button
+                   type="button"
+diff --git a/src/components/layout/Navbar/AuthControls.tsx b/src/components/layout/Navbar/AuthControls.tsx
+new file mode 100644
+index 0000000..45680fb
+--- /dev/null
++++ b/src/components/layout/Navbar/AuthControls.tsx
+@@ -0,0 +1,44 @@
++// The desktop auth slot of the navbar. It renders exactly one of the three
++// auth states, and the slot has a FIXED width (see .authGroup in
++// Navbar.module.css) so the header never changes size when the stored
++// session is read after hydration.
++//
++//   loading         -> two inert placeholder pills (same size as the buttons).
++//                      Never sign-in UI: a signed-in visitor would see it
++//                      flash and then turn into an avatar.
++//   authenticated   -> avatar
++//   unauthenticated -> Log In / Sign Up
++
++import type { AuthStatus } from "@/components/auth/context";
++import type { AuthUser } from "@/components/auth/types/auth";
++import AvatarButton from "../NavActions/AvatarButton";
++import NavbarLoginButton from "./NavbarLoginButton";
++import NavbarSignupButton from "./NavbarSignupButton";
++import styles from "./Navbar.module.css";
++
++interface AuthControlsProps {
++  status: AuthStatus;
++  user: AuthUser | null;
++  loginHref: string;
++  signupHref: string;
++}
++
++export default function AuthControls({ status, user, loginHref, signupHref }: AuthControlsProps) {
++  return (
++    <div className={styles.authGroup} data-auth-status={status}>
++      {status === "loading" ? (
++        <span className={styles.authPlaceholder} aria-hidden="true" data-testid="auth-placeholder">
++          <span className={styles.authPlaceholderPill} />
++          <span className={styles.authPlaceholderPill} />
++        </span>
++      ) : status === "authenticated" && user ? (
++        <AvatarButton user={user} />
++      ) : (
++        <>
++          <NavbarLoginButton href={loginHref} />
++          <NavbarSignupButton href={signupHref} />
++        </>
++      )}
++    </div>
++  );
++}
+diff --git a/src/components/layout/Navbar/Navbar.module.css b/src/components/layout/Navbar/Navbar.module.css
+index a2ee18b..65db693 100644
+--- a/src/components/layout/Navbar/Navbar.module.css
++++ b/src/components/layout/Navbar/Navbar.module.css
+@@ -58,9 +58,21 @@
+ .authGroup {
+   display: none;
+   align-items: center;
++  justify-content: flex-end;
+   gap: 0.5rem;
+   margin-left: 0.5rem;
++  /* Fixed width = Log In + Sign Up. Loading, signed-in (avatar) and
++     signed-out all occupy this same box, so nothing around it moves. */
++  width: 12.5rem;
++  min-height: 40px;
+ }
++.authPlaceholder { display: inline-flex; align-items: center; gap: 0.5rem; }
++.authPlaceholderPill { display: block; height: 40px; border-radius: var(--radius-pill); background: var(--color-elevated); opacity: 0.55; }
++.authPlaceholderPill:first-child { width: 5.5rem; }
++.authPlaceholderPill:last-child { width: 6rem; }
++
++/* Always reserved: the heart appears for signed-in users without moving the cart. */
++.favoritesSlot { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; }
+ 
+ .navButton {
+   display: inline-flex;
+diff --git a/src/components/layout/Navbar/Navbar.tsx b/src/components/layout/Navbar/Navbar.tsx
+index d829ec6..84faf58 100644
+--- a/src/components/layout/Navbar/Navbar.tsx
++++ b/src/components/layout/Navbar/Navbar.tsx
+@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
+ import Link from "next/link";
+ import { usePathname, useRouter } from "next/navigation";
+ 
++import { resourceCache } from "@/lib/client-cache";
++import { MENU_KEY, fetchMenu } from "@/components/menu/menuResource";
+ import styles from "./Navbar.module.css";
+ 
+ import NavbarLogo from "./NavbarLogo";
+-import NavbarLoginButton from "./NavbarLoginButton";
+-import NavbarSignupButton from "./NavbarSignupButton";
++import AuthControls from "./AuthControls";
+ import MobileMenuButton from "./MobileMenuButton";
+ 
+ import { useFavorites } from "@/components/favorites";
+@@ -19,7 +20,6 @@ import { buildLoginHref, isSafeRedirectTarget } from "@/lib/safe-redirect";
+ 
+ import FavoritesButton from "../NavActions/FavoritesButton";
+ import CartButton from "../NavActions/CartButton";
+-import AvatarButton from "../NavActions/AvatarButton";
+ import MobileNavLinks from "../NavActions/MobileNavLinks";
+ import { MobileDrawer } from "../NavActions/MobileDrawer";
+ 
+@@ -37,7 +37,19 @@ export default function Navbar() {
+   const pathname = usePathname();
+   const router = useRouter();
+ 
+-  const { isAuthenticated, user } = useAuth();
++  const { status, user } = useAuth();
++
++  // Warm the shared menu cache while the browser is idle, so navigating to
++  // Menu/Favorites renders instantly. Skipped if the menu is already cached.
++  useEffect(() => {
++    if (resourceCache.get(MENU_KEY)?.data) return;
++    const run = () => void resourceCache.revalidate(MENU_KEY, fetchMenu);
++    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
++    const handle = idle ? idle(run) : window.setTimeout(run, 1200);
++    return () => {
++      if (!idle) window.clearTimeout(handle);
++    };
++  }, []);
+   const { favoriteCount, isReady: favoritesReady } = useFavorites();
+   const { itemCount, isReady: cartReady } = useCart();
+   // Counters stay hidden until the real number is known, so they never
+@@ -83,23 +95,19 @@ export default function Navbar() {
+         </nav>
+ 
+         <div className={styles.actions}>
+-          {isAuthenticated && user && <FavoritesButton count={favoritesReady ? favoriteCount : 0} />}
++          {/* Own fixed-size slot, so signing in/out never shifts the header. */}
++          <span className={styles.favoritesSlot}>
++            {status === "authenticated" && user && (
++              <FavoritesButton count={favoritesReady ? favoriteCount : 0} />
++            )}
++          </span>
+           <CartButton
+             count={cartCount}
+             isOpen={isCartOpen}
+             onToggle={() => setIsCartOpen((open) => !open)}
+           />
+ 
+-          <div className={styles.authGroup}>
+-            {isAuthenticated && user ? (
+-              <AvatarButton user={user} />
+-            ) : (
+-              <>
+-                <NavbarLoginButton href={loginHref} />
+-                <NavbarSignupButton href={signupHref} />
+-              </>
+-            )}
+-          </div>
++          <AuthControls status={status} user={user} loginHref={loginHref} signupHref={signupHref} />
+ 
+           <div className={styles.mobileOnly}>
+             <MobileMenuButton
+diff --git a/src/components/menu/MenuPage.module.css b/src/components/menu/MenuPage.module.css
+index 0be113d..183cad4 100644
+--- a/src/components/menu/MenuPage.module.css
++++ b/src/components/menu/MenuPage.module.css
+@@ -7,3 +7,7 @@
+   .controls { flex-direction: row; align-items: center; gap: 1rem; }
+ }
+ .loading { padding: 5rem 0; text-align: center; color: var(--color-text-secondary); }
++
++.loadError { display: grid; justify-items: center; gap: 1rem; padding: 3rem 1rem; text-align: center; color: var(--color-text-secondary); }
++.retryButton { min-height: 44px; padding: 0.6rem 1.5rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--font-semibold); }
++.retryButton:hover { background: var(--color-accent-hover); }
+diff --git a/src/components/menu/MenuPage.tsx b/src/components/menu/MenuPage.tsx
+index 720936e..4bb11fa 100644
+--- a/src/components/menu/MenuPage.tsx
++++ b/src/components/menu/MenuPage.tsx
+@@ -13,6 +13,8 @@ import styles from "./MenuPage.module.css";
+ export default function MenuPage() {
+   const {
+     loading,
++    loadError,
++    retry,
+     search,
+     category,
+     sort,
+@@ -51,6 +53,13 @@ export default function MenuPage() {
+ 
+         {loading ? (
+           <PizzaGridSkeleton />
++        ) : loadError ? (
++          <div role="alert" className={styles.loadError}>
++            <p>We couldn&apos;t load the menu right now.</p>
++            <button type="button" onClick={() => void retry()} className={styles.retryButton}>
++              Try again
++            </button>
++          </div>
+         ) : (
+           <>
+             <PizzaGrid pizzas={results} />
+diff --git a/src/components/menu/hooks/useMenuFilters.ts b/src/components/menu/hooks/useMenuFilters.ts
+index 8159b81..c0bf92b 100644
+--- a/src/components/menu/hooks/useMenuFilters.ts
++++ b/src/components/menu/hooks/useMenuFilters.ts
+@@ -1,7 +1,8 @@
+ "use client";
+ 
+-import { useMemo, useState, useCallback, useEffect } from "react";
+-import { readMenuCache, writeMenuCache } from "../menuCache";
++import { useMemo, useState, useCallback } from "react";
++import { useCachedResource } from "@/lib/client-cache";
++import { MENU_KEY, MENU_PERSIST_KEY, fetchMenu, isPizzaList } from "../menuResource";
+ import type { Pizza, PizzaCategory } from "@/lib/pizza";
+ 
+ // Re-exported so existing call sites (`import type { Pizza } from
+@@ -29,8 +30,17 @@ export const CATEGORIES: Array<PizzaCategory | "All"> = [
+ const PAGE_SIZE = 8;
+ 
+ export function useMenuFilters() {
+-  const [pizzas, setPizzas] = useState<Pizza[]>([]);
+-  const [loading, setLoading] = useState(true);
++  // Cached, revalidated in the background: `loading` is true ONLY when
++  // there is nothing cached to show yet.
++  const { data, error, isLoading, refresh } = useCachedResource<Pizza[]>(MENU_KEY, fetchMenu, {
++    persistKey: MENU_PERSIST_KEY,
++    validate: isPizzaList,
++    staleMs: 15_000,
++  });
++  const pizzas = useMemo(() => data ?? [], [data]);
++  const loading = isLoading;
++  // A genuine failure is surfaced, never shown as "no pizzas match".
++  const loadError = data === undefined && error !== null;
+ 
+   const [search, setSearch] = useState("");
+   const [category, setCategory] =
+@@ -40,48 +50,6 @@ export function useMenuFilters() {
+   const [visibleCount, setVisibleCount] =
+     useState(PAGE_SIZE);
+ 
+-  useEffect(() => {
+-    let cancelled = false;
+-
+-    // Stale: show the last public menu straight away (read after mount,
+-    // so server and first client render agree and nothing mismatches).
+-    Promise.resolve().then(() => {
+-      if (cancelled) return;
+-      const cached = readMenuCache();
+-      if (cached) {
+-        setPizzas((current) => (current.length > 0 ? current : cached));
+-        setLoading(false);
+-      }
+-    });
+-
+-    async function loadPizzas() {
+-      try {
+-        // Revalidate: always ask the server; the database is the truth.
+-        const response = await fetch("/api/pizzas", { cache: "no-cache" });
+-
+-        if (!response.ok) {
+-          throw new Error("Failed to load pizzas.");
+-        }
+-
+-        const data = (await response.json()) as Pizza[];
+-        if (cancelled) return;
+-
+-        setPizzas(data);
+-        writeMenuCache(data);
+-      } catch (error) {
+-        console.error(error);
+-      } finally {
+-        if (!cancelled) setLoading(false);
+-      }
+-    }
+-
+-    loadPizzas();
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, []);
+-
+   const filtered = useMemo(() => {
+     let result = pizzas;
+ 
+@@ -164,6 +132,8 @@ export function useMenuFilters() {
+ 
+   return {
+     loading,
++    loadError,
++    retry: refresh,
+     search,
+     category,
+     sort,
+diff --git a/src/components/menu/menuResource.ts b/src/components/menu/menuResource.ts
+new file mode 100644
+index 0000000..f92724f
+--- /dev/null
++++ b/src/components/menu/menuResource.ts
+@@ -0,0 +1,36 @@
++// src/components/menu/menuResource.ts
++//
++// The public menu as a cached resource (see lib/client-cache.ts): shown
++// immediately from cache on every revisit, revalidated silently. PUBLIC data
++// only (identical for every visitor), so it is safe to persist in
++// localStorage; no user-specific field may ever be added to it.
++
++import { publicKey } from "@/lib/client-cache";
++import type { Pizza } from "@/lib/pizza";
++
++export const MENU_KEY = publicKey("menu");
++export const MENU_PERSIST_KEY = "pizzhub:menu:v1";
++
++export function isPizzaList(value: unknown): value is Pizza[] {
++  return (
++    Array.isArray(value) &&
++    value.every(
++      (p) =>
++        typeof p === "object" &&
++        p !== null &&
++        typeof (p as Pizza).id === "string" &&
++        typeof (p as Pizza).name === "string" &&
++        typeof (p as Pizza).price === "number" &&
++        typeof (p as Pizza).image === "string"
++    )
++  );
++}
++
++export async function fetchMenu(): Promise<Pizza[]> {
++  // no-cache = always revalidate with the server; the database is the truth.
++  const response = await fetch("/api/pizzas", { cache: "no-cache" });
++  if (!response.ok) throw new Error(`Failed to load pizzas (${response.status}).`);
++  const data: unknown = await response.json();
++  if (!isPizzaList(data)) throw new Error("The menu response was not in the expected shape.");
++  return data;
++}
+diff --git a/src/components/notifications/hooks/useNotifications.ts b/src/components/notifications/hooks/useNotifications.ts
+index 49c0994..8d04907 100644
+--- a/src/components/notifications/hooks/useNotifications.ts
++++ b/src/components/notifications/hooks/useNotifications.ts
+@@ -4,7 +4,9 @@
+ 
+ "use client";
+ 
+-import { useCallback, useEffect, useState } from "react";
++import { useCallback, useMemo, useState } from "react";
++import { useAuth } from "@/components/auth/hooks/useAuth";
++import { privateKey, resourceCache, useCachedResource } from "@/lib/client-cache";
+ import { getStoredAuthToken } from "@/components/auth";
+ import type { NotificationDTO } from "@/lib/notifications";
+ 
+@@ -36,127 +38,85 @@ interface UseNotificationsResult {
+   clearAll: () => Promise<void>;
+ }
+ 
++interface NotificationsPageData {
++  notifications: Notification[];
++  total: number;
++  unreadCount: number;
++}
++
+ export function useNotifications(): UseNotificationsResult {
+-  const [notifications, setNotifications] = useState<Notification[]>([]);
+-  const [total, setTotal] = useState(0);
+-  const [unreadCount, setUnreadCount] = useState(0);
+   const [page, setPage] = useState(1);
+-  const [isLoading, setIsLoading] = useState(true);
+-  const [hasError, setHasError] = useState(false);
+-  const [retryKey, setRetryKey] = useState(0);
+-
+-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+-  const goToPage = useCallback((nextPage: number) => {
+-    setPage(nextPage < 1 ? 1 : nextPage);
+-  }, []);
+-
+-  useEffect(() => {
+-    let cancelled = false;
+-
+-    async function fetchNotifications() {
+-      setIsLoading(true);
+-      setHasError(false);
+-
+-      try {
+-        const response = await fetch(
+-          `/api/notifications?page=${page}&pageSize=${PAGE_SIZE}`,
+-          { headers: authHeaders() }
+-        );
+-
+-        if (cancelled) return;
+-
+-        if (!response.ok) {
+-          setHasError(true);
+-          setNotifications([]);
+-          setTotal(0);
+-          setUnreadCount(0);
+-          return;
+-        }
+-
+-        const data = (await response.json()) as {
+-          notifications: Notification[];
+-          total: number;
+-          unreadCount: number;
+-        };
++  const { user } = useAuth();
+ 
+-        if (cancelled) return;
+-
+-        setNotifications(data.notifications);
+-        setTotal(data.total);
+-        setUnreadCount(data.unreadCount);
+-      } catch {
+-        if (!cancelled) {
+-          setHasError(true);
+-          setNotifications([]);
+-          setTotal(0);
+-          setUnreadCount(0);
+-        }
+-      } finally {
+-        if (!cancelled) setIsLoading(false);
+-      }
+-    }
+-
+-    void fetchNotifications();
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [page, retryKey]);
+-
+-  const markAsRead = useCallback(async (id: string) => {
+-    const response = await fetch(`/api/notifications/${id}`, {
+-      method: "PATCH",
++  const key = user ? privateKey(user.id, `notifications:page:${page}:${PAGE_SIZE}`) : null;
++  const { data, error, isLoading, refresh } = useCachedResource<NotificationsPageData>(key, async () => {
++    const response = await fetch(`/api/notifications?page=${page}&pageSize=${PAGE_SIZE}`, {
+       headers: authHeaders(),
+     });
+-    if (!response.ok) return;
++    if (!response.ok) throw new Error(`notifications ${response.status}`);
++    return (await response.json()) as NotificationsPageData;
++  });
+ 
+-    setNotifications((current) =>
+-      current.map((notification) =>
+-        notification.id === id ? { ...notification, isRead: true } : notification
+-      )
+-    );
+-    setUnreadCount((count) => Math.max(0, count - 1));
++  const retry = useCallback(() => void refresh(), [refresh]);
++  const goToPage = useCallback((nextPage: number) => {
++    setPage(nextPage < 1 ? 1 : nextPage);
+   }, []);
+ 
+-  const markAllAsRead = useCallback(async () => {
+-    const response = await fetch("/api/notifications", {
+-      method: "PATCH",
+-      headers: authHeaders(),
+-    });
+-    if (!response.ok) return;
+-
+-    setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+-    setUnreadCount(0);
+-  }, []);
++  const notifications = useMemo(() => data?.notifications ?? [], [data]);
++  const total = data?.total ?? 0;
++  const unreadCount = data?.unreadCount ?? 0;
++  const hasError = data === undefined && error !== null;
++
++  // Mutations patch the cached page, so every consumer updates together.
++  const patch = useCallback(
++    (update: (current: NotificationsPageData) => NotificationsPageData) => {
++      if (!key) return;
++      const current = resourceCache.get<NotificationsPageData>(key)?.data;
++      if (current) resourceCache.setData(key, update(current));
++    },
++    [key]
++  );
++
++  const markAsRead = useCallback(
++    async (id: string) => {
++      const response = await fetch(`/api/notifications/${id}`, { method: "PATCH", headers: authHeaders() });
++      if (!response.ok) return;
++      patch((c) => ({
++        ...c,
++        notifications: c.notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
++        unreadCount: Math.max(0, c.unreadCount - (c.notifications.find((n) => n.id === id && !n.isRead) ? 1 : 0)),
++      }));
++    },
++    [patch]
++  );
+ 
+-  const deleteNotification = useCallback(async (id: string) => {
+-    const response = await fetch(`/api/notifications/${id}`, {
+-      method: "DELETE",
+-      headers: authHeaders(),
+-    });
++  const markAllAsRead = useCallback(async () => {
++    const response = await fetch("/api/notifications", { method: "PATCH", headers: authHeaders() });
+     if (!response.ok) return;
+-
+-    setNotifications((current) => {
+-      const target = current.find((notification) => notification.id === id);
+-      if (target && !target.isRead) {
+-        setUnreadCount((count) => Math.max(0, count - 1));
+-      }
+-      return current.filter((notification) => notification.id !== id);
+-    });
+-    setTotal((count) => Math.max(0, count - 1));
+-  }, []);
++    patch((c) => ({ ...c, notifications: c.notifications.map((n) => ({ ...n, isRead: true })), unreadCount: 0 }));
++  }, [patch]);
++
++  const deleteNotification = useCallback(
++    async (id: string) => {
++      const response = await fetch(`/api/notifications/${id}`, { method: "DELETE", headers: authHeaders() });
++      if (!response.ok) return;
++      patch((c) => {
++        const target = c.notifications.find((n) => n.id === id);
++        return {
++          notifications: c.notifications.filter((n) => n.id !== id),
++          total: Math.max(0, c.total - 1),
++          unreadCount: Math.max(0, c.unreadCount - (target && !target.isRead ? 1 : 0)),
++        };
++      });
++    },
++    [patch]
++  );
+ 
+   const clearAll = useCallback(async () => {
+-    const response = await fetch("/api/notifications", {
+-      method: "DELETE",
+-      headers: authHeaders(),
+-    });
++    const response = await fetch("/api/notifications", { method: "DELETE", headers: authHeaders() });
+     if (!response.ok) return;
+-
+-    setNotifications([]);
+-    setTotal(0);
+-    setUnreadCount(0);
+-  }, []);
++    patch(() => ({ notifications: [], total: 0, unreadCount: 0 }));
++  }, [patch]);
+ 
+   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+ 
+diff --git a/src/components/orders/hooks/useOrders.ts b/src/components/orders/hooks/useOrders.ts
+index 786a892..24be23d 100644
+--- a/src/components/orders/hooks/useOrders.ts
++++ b/src/components/orders/hooks/useOrders.ts
+@@ -6,7 +6,9 @@
+ 
+ "use client";
+ 
+-import { useCallback, useEffect, useState } from "react";
++import { useCallback, useMemo, useState } from "react";
++import { useAuth } from "@/components/auth/hooks/useAuth";
++import { privateKey, useCachedResource } from "@/lib/client-cache";
+ import { getStoredAuthToken } from "@/components/auth";
+ import type { Order } from "./useOrder";
+ 
+@@ -26,65 +28,34 @@ interface UseOrdersResult {
+ }
+ 
+ export function useOrders(): UseOrdersResult {
+-  const [orders, setOrders] = useState<Order[]>([]);
+-  const [total, setTotal] = useState(0);
+   const [page, setPage] = useState(1);
+-  const [isLoading, setIsLoading] = useState(true);
+-  const [hasError, setHasError] = useState(false);
+-  const [retryKey, setRetryKey] = useState(0);
+-
+-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
++  const { user } = useAuth();
++
++  // Per-user, per-page cache entry: a revisit renders the last list
++  // immediately and refreshes it in the background; the skeleton is for the
++  // first load only.
++  const key = user ? privateKey(user.id, `orders:page:${page}:${PAGE_SIZE}`) : null;
++  const { data, error, isLoading, refresh } = useCachedResource<{ orders: Order[]; total: number }>(
++    key,
++    async () => {
++      const token = getStoredAuthToken();
++      const response = await fetch(`/api/orders?page=${page}&pageSize=${PAGE_SIZE}`, {
++        headers: token ? { Authorization: `Bearer ${token}` } : {},
++      });
++      if (!response.ok) throw new Error(`orders ${response.status}`);
++      return (await response.json()) as { orders: Order[]; total: number };
++    }
++  );
+ 
++  const retry = useCallback(() => void refresh(), [refresh]);
+   const goToPage = useCallback((nextPage: number) => {
+     setPage(nextPage < 1 ? 1 : nextPage);
+   }, []);
+ 
+-  useEffect(() => {
+-    let cancelled = false;
+-    const token = getStoredAuthToken();
+-
+-    async function fetchOrders() {
+-      setIsLoading(true);
+-      setHasError(false);
+-
+-      try {
+-        const response = await fetch(`/api/orders?page=${page}&pageSize=${PAGE_SIZE}`, {
+-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+-        });
+-
+-        if (cancelled) return;
+-
+-        if (!response.ok) {
+-          setHasError(true);
+-          setOrders([]);
+-          setTotal(0);
+-          return;
+-        }
+-
+-        const data = (await response.json()) as { orders: Order[]; total: number };
+-        if (cancelled) return;
+-
+-        setOrders(data.orders);
+-        setTotal(data.total);
+-      } catch {
+-        if (!cancelled) {
+-          setHasError(true);
+-          setOrders([]);
+-          setTotal(0);
+-        }
+-      } finally {
+-        if (!cancelled) setIsLoading(false);
+-      }
+-    }
+-
+-    void fetchOrders();
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [page, retryKey]);
+-
++  const orders = useMemo(() => data?.orders ?? [], [data]);
++  const total = data?.total ?? 0;
++  const hasError = data === undefined && error !== null;
+   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+ 
+   return { orders, total, page, totalPages, isLoading, hasError, goToPage, retry };
+-}
+\ No newline at end of file
++}
+diff --git a/src/components/profile/page/NotificationsPage.tsx b/src/components/profile/page/NotificationsPage.tsx
+index 1f60db1..6912a07 100644
+--- a/src/components/profile/page/NotificationsPage.tsx
++++ b/src/components/profile/page/NotificationsPage.tsx
+@@ -1,24 +1,17 @@
+ "use client";
+ 
+-import { useEffect } from "react";
+-import { useRouter } from "next/navigation";
+ import Link from "next/link";
+-import { useAuth } from "@/components/auth";
+ import { NotificationsList } from "../components/NotificationsList";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./NotificationsPage.module.css";
+ 
+ export function NotificationsPage() {
+-  const { isAuthenticated, isHydrated } = useAuth();
+-  const router = useRouter();
++  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Fnotifications");
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/login?redirect=%2Fprofile%2Fnotifications");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+-  if (!isHydrated || !isAuthenticated) {
+-    return null;
++  if (authStatus !== "authenticated") {
++    return <AccountPageSkeleton />;
+   }
+ 
+   return (
+diff --git a/src/components/profile/page/OrderHistoryPage.tsx b/src/components/profile/page/OrderHistoryPage.tsx
+index 398afba..b8c1052 100644
+--- a/src/components/profile/page/OrderHistoryPage.tsx
++++ b/src/components/profile/page/OrderHistoryPage.tsx
+@@ -1,24 +1,18 @@
+ "use client";
+ 
+-import { Suspense, useEffect } from "react";
+-import { useRouter } from "next/navigation";
++import { Suspense } from "react";
+ import Link from "next/link";
+-import { useAuth } from "@/components/auth";
+ import { OrderHistoryList } from "../components/OrderHistoryList";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./OrderHistoryPage.module.css";
+ 
+ export function OrderHistoryPage() {
+-  const { isAuthenticated, isHydrated } = useAuth();
+-  const router = useRouter();
++  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Forders");
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/login?redirect=%2Fprofile%2Forders");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+-  if (!isHydrated || !isAuthenticated) {
+-    return null;
++  if (authStatus !== "authenticated") {
++    return <AccountPageSkeleton />;
+   }
+ 
+   return (
+diff --git a/src/components/profile/page/PaymentMethodsPage.tsx b/src/components/profile/page/PaymentMethodsPage.tsx
+index 05e3470..dbbb126 100644
+--- a/src/components/profile/page/PaymentMethodsPage.tsx
++++ b/src/components/profile/page/PaymentMethodsPage.tsx
+@@ -5,25 +5,18 @@
+ 
+ "use client";
+ 
+-import { useEffect } from "react";
+-import { useRouter } from "next/navigation";
+ import Link from "next/link";
+-import { useAuth } from "@/components/auth";
+ import { PaymentMethodsList } from "../components/PaymentMethodsList";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./PaymentMethodsPage.module.css";
+ 
+ export function PaymentMethodsPage() {
+-  const { isAuthenticated, isHydrated } = useAuth();
+-  const router = useRouter();
++  const authStatus = useRequireAuth("/");
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+-  if (!isHydrated || !isAuthenticated) {
+-    return null;
++  if (authStatus !== "authenticated") {
++    return <AccountPageSkeleton />;
+   }
+ 
+   return (
+diff --git a/src/components/profile/page/ProfilePage.tsx b/src/components/profile/page/ProfilePage.tsx
+index ab690b0..4d48285 100644
+--- a/src/components/profile/page/ProfilePage.tsx
++++ b/src/components/profile/page/ProfilePage.tsx
+@@ -1,7 +1,5 @@
+ "use client";
+ 
+-import { useEffect } from "react";
+-import { useRouter } from "next/navigation";
+ import Link from "next/link";
+ import Image from "next/image";
+ import { useAuth } from "@/components/auth";
+@@ -11,6 +9,8 @@ import { StatusPill } from "@/components/shared/StatusPill/StatusPill";
+ import { formatCedis } from "@/lib/format";
+ import ProfileHeader from "../components/ProfileHeader";
+ import LogoutSection from "../components/LogoutSection";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./ProfilePage.module.css";
+ 
+ const shortId = (id: string) => id.slice(-8);
+@@ -20,24 +20,19 @@ const formatDate = (iso: string) => {
+ };
+ 
+ export function ProfilePage() {
+-  const { user, isAuthenticated, isHydrated, logout } = useAuth();
+-  const router = useRouter();
++  const { user, logout  } = useAuth();
++  const authStatus = useRequireAuth("/login?redirect=%2Fprofile");
+   const { orders, isLoading: ordersLoading, hasError: ordersError } = useOrders();
+   const { unreadCount } = useNotifications();
+   const { reorder, pendingOrderId, message } = useReorder();
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/login?redirect=%2Fprofile");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+   const handleLogout = () => {
+     void logout();
+   };
+ 
+-  if (!isHydrated || !isAuthenticated || !user) {
+-    return null;
++  if (authStatus !== "authenticated" || !user) {
++    return <AccountPageSkeleton />;
+   }
+ 
+   const recent = orders.slice(0, 3);
+diff --git a/src/components/profile/page/SavedAddressesPage.tsx b/src/components/profile/page/SavedAddressesPage.tsx
+index 0600086..cc8e187 100644
+--- a/src/components/profile/page/SavedAddressesPage.tsx
++++ b/src/components/profile/page/SavedAddressesPage.tsx
+@@ -4,25 +4,18 @@
+ 
+ "use client";
+ 
+-import { useEffect } from "react";
+-import { useRouter } from "next/navigation";
+ import Link from "next/link";
+-import { useAuth } from "@/components/auth";
+ import { AddressList } from "../components/AddressList";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./SavedAddressesPage.module.css";
+ 
+ export function SavedAddressesPage() {
+-  const { isAuthenticated, isHydrated } = useAuth();
+-  const router = useRouter();
++  const authStatus = useRequireAuth("/");
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+-  if (!isHydrated || !isAuthenticated) {
+-    return null;
++  if (authStatus !== "authenticated") {
++    return <AccountPageSkeleton />;
+   }
+ 
+   return (
+diff --git a/src/components/profile/page/SettingsPage.tsx b/src/components/profile/page/SettingsPage.tsx
+index df6a7ed..596a3d6 100644
+--- a/src/components/profile/page/SettingsPage.tsx
++++ b/src/components/profile/page/SettingsPage.tsx
+@@ -4,8 +4,6 @@
+ 
+ "use client";
+ 
+-import { useEffect } from "react";
+-import { useRouter } from "next/navigation";
+ import Link from "next/link";
+ import { useAuth } from "@/components/auth";
+ import { useAccountSettings } from "../hooks/useAccountSettings";
+@@ -14,11 +12,13 @@ import { ProfilePictureSection } from "../components/settings/ProfilePictureSect
+ import { MarketingSection } from "../components/settings/MarketingSection";
+ import { SecuritySection } from "../components/settings/SecuritySection";
+ import { DangerZoneSection } from "../components/settings/DangerZoneSection";
++import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
++import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
+ import styles from "./SettingsPage.module.css";
+ 
+ export function SettingsPage() {
+-  const { user, isAuthenticated, isHydrated, logout, refreshToken, updateUser } = useAuth();
+-  const router = useRouter();
++  const { user, logout, refreshToken, updateUser  } = useAuth();
++  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Fsettings");
+   const {
+     preferences,
+     isLoading,
+@@ -55,11 +55,6 @@ export function SettingsPage() {
+     updateUser({ avatarUrl });
+   };
+ 
+-  useEffect(() => {
+-    if (isHydrated && !isAuthenticated) {
+-      router.replace("/login?redirect=%2Fprofile%2Fsettings");
+-    }
+-  }, [isHydrated, isAuthenticated, router]);
+ 
+   const handleAccountDeleted = () => {
+     // The server already deleted the session; logout() clears this
+@@ -67,8 +62,8 @@ export function SettingsPage() {
+     void logout();
+   };
+ 
+-  if (!isHydrated || !isAuthenticated || !user) {
+-    return null;
++  if (authStatus !== "authenticated" || !user) {
++    return <AccountPageSkeleton />;
+   }
+ 
+   return (
+diff --git a/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.module.css b/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.module.css
+new file mode 100644
+index 0000000..c636b1b
+--- /dev/null
++++ b/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.module.css
+@@ -0,0 +1,4 @@
++.wrap { max-width: 1200px; margin: 0 auto; padding: 2rem 1rem; min-height: 60vh; display: grid; align-content: start; gap: 1rem; }
++.title { height: 2.5rem; width: min(18rem, 70%); border-radius: 0.75rem; background: var(--color-elevated); }
++.row { height: 4.5rem; border-radius: var(--radius-card); background: var(--color-surface); border: 1px solid var(--color-border); }
++.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+diff --git a/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.tsx b/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.tsx
+new file mode 100644
+index 0000000..e8cb7a7
+--- /dev/null
++++ b/src/components/shared/AccountPageSkeleton/AccountPageSkeleton.tsx
+@@ -0,0 +1,18 @@
++// Shown by signed-in-only pages while the session is being read (and for
++// the instant before a signed-out visitor is redirected), instead of
++// rendering nothing. Same container width as the real pages, so the layout
++// does not jump when the content arrives.
++
++import styles from "./AccountPageSkeleton.module.css";
++
++export default function AccountPageSkeleton() {
++  return (
++    <div className={styles.wrap} role="status" aria-busy="true" data-testid="account-skeleton">
++      <span className={styles.srOnly}>Loading…</span>
++      <div className={styles.title} aria-hidden="true" />
++      <div className={styles.row} aria-hidden="true" />
++      <div className={styles.row} aria-hidden="true" />
++      <div className={styles.row} aria-hidden="true" />
++    </div>
++  );
++}
+diff --git a/src/components/shared/AccountPageSkeleton/index.ts b/src/components/shared/AccountPageSkeleton/index.ts
+new file mode 100644
+index 0000000..7252a84
+--- /dev/null
++++ b/src/components/shared/AccountPageSkeleton/index.ts
+@@ -0,0 +1 @@
++export { default as AccountPageSkeleton } from "./AccountPageSkeleton";
+diff --git a/src/components/theme/context/ThemeContext.tsx b/src/components/theme/context/ThemeContext.tsx
+index a4fc977..5274339 100644
+--- a/src/components/theme/context/ThemeContext.tsx
++++ b/src/components/theme/context/ThemeContext.tsx
+@@ -41,6 +41,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
+   // server rendering).
+   useEffect(() => {
+     const stored = getStoredTheme();
++    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only state after mount (same pattern as AuthContext)
+     if (stored) setThemeState(stored);
+   }, []);
+ 
+diff --git a/src/lib/client-cache.ts b/src/lib/client-cache.ts
+new file mode 100644
+index 0000000..576b6ef
+--- /dev/null
++++ b/src/lib/client-cache.ts
+@@ -0,0 +1,246 @@
++// src/lib/client-cache.ts
++//
++// ONE stale-while-revalidate cache for every client-side fetch in the app
++// (menu, orders, notifications, addresses, ...), built on React's own
++// useSyncExternalStore, so no extra library is needed.
++//
++// Behaviour:
++//  * Revisit a page -> the cached data renders on the very first frame and
++//    is revalidated silently in the background.
++//  * A loading skeleton is shown ONLY while no data exists for that key yet
++//    (`isLoading`); a background refresh never shows one (`isValidating`).
++//  * Concurrent callers for the same key share one request.
++//  * Hydration-safe: the server snapshot is always "no data", and persisted
++//    (localStorage) data is read only after mount, never during render.
++//
++// Privacy rules:
++//  * PUBLIC data (menu) may be persisted to localStorage.
++//  * PRIVATE data (orders, addresses, notifications) lives in memory ONLY
++//    and its key MUST be built with privateKey(userId, ...), so one
++//    account can never be served another account's entry. clearPrivateCache()
++//    wipes it on login/logout/account change.
++
++import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
++
++export interface CacheEntry<T = unknown> {
++  data: T | undefined;
++  error: Error | null;
++  updatedAt: number;
++  isValidating: boolean;
++}
++
++type Fetcher<T> = () => Promise<T>;
++
++const EMPTY: CacheEntry = { data: undefined, error: null, updatedAt: 0, isValidating: false };
++
++export function createResourceCache() {
++  const entries = new Map<string, CacheEntry>();
++  const inflight = new Map<string, Promise<void>>();
++  const listeners = new Set<() => void>();
++
++  const notify = () => listeners.forEach((listener) => listener());
++  const subscribe = (listener: () => void) => {
++    listeners.add(listener);
++    return () => {
++      listeners.delete(listener);
++    };
++  };
++
++  function get<T>(key: string): CacheEntry<T> | undefined {
++    return entries.get(key) as CacheEntry<T> | undefined;
++  }
++
++  function set(key: string, entry: CacheEntry) {
++    entries.set(key, entry);
++    notify();
++  }
++
++  /** Writes data directly (optimistic updates, or hydrating from storage). */
++  function setData<T>(key: string, data: T) {
++    const previous = entries.get(key) ?? EMPTY;
++    set(key, { ...previous, data, error: null, updatedAt: Date.now() });
++  }
++
++  /**
++   * Fetches and stores. Concurrent calls for one key share a single request.
++   * A failure NEVER discards data we already have.
++   */
++  function revalidate<T>(key: string, fetcher: Fetcher<T>): Promise<void> {
++    const existing = inflight.get(key);
++    if (existing) return existing;
++
++    const previous = entries.get(key) ?? EMPTY;
++    set(key, { ...previous, isValidating: true });
++
++    const run = (async () => {
++      try {
++        const data = await fetcher();
++        set(key, { data, error: null, updatedAt: Date.now(), isValidating: false });
++      } catch (error) {
++        const current = entries.get(key) ?? EMPTY;
++        set(key, {
++          ...current,
++          error: error instanceof Error ? error : new Error(String(error)),
++          isValidating: false,
++        });
++      } finally {
++        inflight.delete(key);
++      }
++    })();
++
++    inflight.set(key, run);
++    return run;
++  }
++
++  /** Marks entries stale-by-removal. Prefix match, e.g. "u:42:orders". */
++  function invalidate(prefix: string) {
++    let changed = false;
++    for (const key of [...entries.keys()]) {
++      if (key.startsWith(prefix)) {
++        entries.delete(key);
++        changed = true;
++      }
++    }
++    if (changed) notify();
++  }
++
++  /** Drops every private (per-user) entry. */
++  function clearPrivate() {
++    invalidate(PRIVATE_PREFIX);
++  }
++
++  function clearAll() {
++    entries.clear();
++    inflight.clear();
++    notify();
++  }
++
++  return { subscribe, get, set, setData, revalidate, invalidate, clearPrivate, clearAll };
++}
++
++const PRIVATE_PREFIX = "u:";
++
++/** Key for per-user data. Always include the user id. */
++export function privateKey(userId: string, name: string): string {
++  return `${PRIVATE_PREFIX}${userId}:${name}`;
++}
++
++/** Key for data that is identical for every visitor. */
++export function publicKey(name: string): string {
++  return `public:${name}`;
++}
++
++export const resourceCache = createResourceCache();
++
++export interface UseResourceOptions<T> {
++  /** Data younger than this is not refetched on mount. Default 30s. */
++  staleMs?: number;
++  /** PUBLIC data only: also keep a copy in localStorage for the next visit. */
++  persistKey?: string;
++  /** Validates persisted data before it is trusted. */
++  validate?: (value: unknown) => value is T;
++  /** Max age of persisted data. Default 24h. */
++  persistMaxAgeMs?: number;
++}
++
++export interface UseResourceResult<T> {
++  data: T | undefined;
++  error: Error | null;
++  /** No data yet (nothing cached): the ONLY time a skeleton may show. */
++  isLoading: boolean;
++  /** A background refresh is running (never show a skeleton for this). */
++  isValidating: boolean;
++  refresh: () => Promise<void>;
++}
++
++export function useCachedResource<T>(
++  key: string | null,
++  fetcher: Fetcher<T>,
++  options: UseResourceOptions<T> = {}
++): UseResourceResult<T> {
++  const { staleMs = 30_000, persistKey, validate, persistMaxAgeMs = 24 * 60 * 60 * 1000 } = options;
++
++  const fetcherRef = useRef(fetcher);
++  useEffect(() => {
++    fetcherRef.current = fetcher;
++  });
++
++  const entry = useSyncExternalStore(
++    resourceCache.subscribe,
++    () => (key ? resourceCache.get<T>(key) : undefined),
++    () => undefined // server + first client render: always "no data"
++  );
++
++  useEffect(() => {
++    if (!key) return;
++    let cancelled = false;
++
++    // After mount only: seed from persisted PUBLIC data so a returning
++    // visitor sees content instantly.
++    if (persistKey && !resourceCache.get(key)?.data) {
++      const persisted = readPersisted<T>(persistKey, persistMaxAgeMs, validate);
++      if (persisted !== undefined) resourceCache.setData(key, persisted);
++    }
++
++    const current = resourceCache.get(key);
++    const isFresh = current?.data !== undefined && Date.now() - current.updatedAt < staleMs;
++    if (!isFresh) {
++      void resourceCache.revalidate(key, () => fetcherRef.current()).then(() => {
++        if (cancelled || !persistKey) return;
++        const latest = resourceCache.get<T>(key);
++        if (latest?.data !== undefined) writePersisted(persistKey, latest.data);
++      });
++    }
++
++    return () => {
++      cancelled = true;
++    };
++  }, [key, staleMs, persistKey, persistMaxAgeMs, validate]);
++
++  const refresh = useCallback(async () => {
++    if (!key) return;
++    await resourceCache.revalidate(key, () => fetcherRef.current());
++  }, [key]);
++
++  return {
++    data: entry?.data,
++    error: entry?.error ?? null,
++    isLoading: key !== null && entry?.data === undefined && entry?.error == null,
++    isValidating: entry?.isValidating ?? false,
++    refresh,
++  };
++}
++
++// ── persistence for PUBLIC data ────────────────────────────────────
++
++interface Persisted<T> {
++  savedAt: number;
++  data: T;
++}
++
++export function readPersisted<T>(
++  storageKey: string,
++  maxAgeMs: number,
++  validate?: (value: unknown) => value is T,
++  now: number = Date.now()
++): T | undefined {
++  try {
++    const raw = window.localStorage.getItem(storageKey);
++    if (!raw) return undefined;
++    const parsed = JSON.parse(raw) as Partial<Persisted<unknown>>;
++    if (typeof parsed.savedAt !== "number" || now - parsed.savedAt > maxAgeMs) return undefined;
++    if (validate && !validate(parsed.data)) return undefined;
++    return parsed.data as T;
++  } catch {
++    return undefined;
++  }
++}
++
++export function writePersisted<T>(storageKey: string, data: T): void {
++  try {
++    const value: Persisted<T> = { savedAt: Date.now(), data };
++    window.localStorage.setItem(storageKey, JSON.stringify(value));
++  } catch {
++    // Storage full or blocked: the cache is an optimisation only.
++  }
++}
+diff --git a/tests/cache-and-auth-states.test.ts b/tests/cache-and-auth-states.test.ts
+new file mode 100644
+index 0000000..8283fce
+--- /dev/null
++++ b/tests/cache-and-auth-states.test.ts
+@@ -0,0 +1,164 @@
++import { describe, it } from "node:test";
++import assert from "node:assert/strict";
++import { createElement as h, type ReactNode } from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++
++// ── shared cache semantics ─────────────────────────────────────────
++describe("resource cache (stale-while-revalidate)", () => {
++  it("serves cached data on revisit while revalidating: no loading state", async () => {
++    const { createResourceCache } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    await cache.revalidate("public:menu", async () => ["A"]);
++
++    // "Revisit": data is available synchronously, before any new fetch resolves.
++    let release!: (v: string[]) => void;
++    const slow = new Promise<string[]>((resolve) => (release = resolve));
++    const pending = cache.revalidate("public:menu", () => slow);
++
++    const during = cache.get<string[]>("public:menu")!;
++    assert.deepEqual(during.data, ["A"], "cached data still shown");
++    assert.equal(during.isValidating, true, "refresh is silent (isValidating)");
++    // The skeleton condition used by every hook is `data === undefined`:
++    assert.notEqual(during.data, undefined);
++
++    release(["A", "B"]);
++    await pending;
++    assert.deepEqual(cache.get<string[]>("public:menu")!.data, ["A", "B"]);
++  });
++
++  it("shows a skeleton state only when nothing is cached", async () => {
++    const { createResourceCache } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    assert.equal(cache.get("public:menu"), undefined); // -> isLoading true
++    const p = cache.revalidate("public:menu", async () => [1]);
++    assert.equal(cache.get("public:menu")!.data, undefined); // still no data -> skeleton
++    await p;
++    assert.deepEqual(cache.get("public:menu")!.data, [1]);
++  });
++
++  it("a failed background refresh keeps the data and records the error", async () => {
++    const { createResourceCache } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    await cache.revalidate("k", async () => "good");
++    await cache.revalidate("k", async () => {
++      throw new Error("boom");
++    });
++    const entry = cache.get<string>("k")!;
++    assert.equal(entry.data, "good");
++    assert.equal(entry.error?.message, "boom");
++  });
++
++  it("a first-load failure is an error with no data (never fake data)", async () => {
++    const { createResourceCache } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    await cache.revalidate("k", async () => {
++      throw new Error("down");
++    });
++    const entry = cache.get("k")!;
++    assert.equal(entry.data, undefined);
++    assert.equal(entry.error?.message, "down");
++  });
++
++  it("concurrent callers share one request", async () => {
++    const { createResourceCache } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    let calls = 0;
++    const fetcher = async () => ++calls;
++    await Promise.all([cache.revalidate("k", fetcher), cache.revalidate("k", fetcher), cache.revalidate("k", fetcher)]);
++    assert.equal(calls, 1);
++  });
++
++  it("private entries are scoped per user and wiped by clearPrivate; public ones survive", async () => {
++    const { createResourceCache, privateKey, publicKey } = await import("../src/lib/client-cache");
++    const cache = createResourceCache();
++    cache.setData(privateKey("alice", "orders"), ["alice-order"]);
++    cache.setData(publicKey("menu"), ["pizza"]);
++
++    assert.equal(cache.get(privateKey("bob", "orders")), undefined, "bob never sees alice's entry");
++    cache.clearPrivate();
++    assert.equal(cache.get(privateKey("alice", "orders")), undefined);
++    assert.deepEqual(cache.get(publicKey("menu"))!.data, ["pizza"]);
++  });
++});
++
++// ── three-state auth ───────────────────────────────────────────────
++describe("deriveAuthStatus", () => {
++  it("covers loading, authenticated and unauthenticated", async () => {
++    const { deriveAuthStatus } = await import("../src/components/auth/context/AuthContext");
++    const user = { id: "u1", name: "Ama", email: "a@b.c" } as never;
++    assert.equal(deriveAuthStatus(false, null), "loading");
++    assert.equal(deriveAuthStatus(false, user), "loading", "never trust a user before hydration");
++    assert.equal(deriveAuthStatus(true, user), "authenticated");
++    assert.equal(deriveAuthStatus(true, null), "unauthenticated");
++  });
++});
++
++describe("navbar auth slot renders exactly one of three states", () => {
++  const user = { id: "u1", name: "Ama Mensah", email: "ama@test.invalid" } as never;
++  async function slot(status: "loading" | "authenticated" | "unauthenticated") {
++    const { default: AuthControls } = await import("../src/components/layout/Navbar/AuthControls");
++    return renderToStaticMarkup(
++      h(AuthControls, { status, user: status === "authenticated" ? user : null, loginHref: "/login", signupHref: "/login?view=signup" })
++    );
++  }
++
++  it("loading: placeholder only, NEVER sign-in UI", async () => {
++    const html = await slot("loading");
++    assert.match(html, /data-testid="auth-placeholder"/);
++    assert.doesNotMatch(html, /Log In|Sign Up|login/i);
++    assert.doesNotMatch(html, /\/profile/);
++  });
++  it("authenticated: avatar link, no sign-in UI, no placeholder", async () => {
++    const html = await slot("authenticated");
++    assert.match(html, /href="\/profile"/);
++    assert.doesNotMatch(html, /Log In|Sign Up|auth-placeholder/);
++  });
++  it("unauthenticated: sign-in UI, no placeholder", async () => {
++    const html = await slot("unauthenticated");
++    assert.match(html, /Log In/);
++    assert.match(html, /Sign Up/);
++    assert.doesNotMatch(html, /auth-placeholder/);
++  });
++  it("all three states share one fixed-size wrapper", async () => {
++    for (const s of ["loading", "authenticated", "unauthenticated"] as const) {
++      assert.match(await slot(s), /class="authGroup"/);
++    }
++  });
++});
++
++describe("first render (== server HTML) never contains sign-in UI", () => {
++  it("full Navbar inside the real providers renders the loading state", async () => {
++    const { AuthProvider } = await import("../src/components/auth");
++    const { FavoritesProvider } = await import("../src/components/favorites");
++    const { CartProvider, CartToastProvider } = await import("../src/components/cart");
++    const { default: Navbar } = await import("../src/components/layout/Navbar/Navbar");
++    const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
++    const { PathnameContext } = await import("next/dist/shared/lib/hooks-client-context.shared-runtime");
++    const noop = () => {};
++    const router = { push: noop, replace: noop, refresh: noop, back: noop, forward: noop, prefetch: noop } as never;
++    const wrap = (child: ReactNode) =>
++      h(
++        AppRouterContext.Provider,
++        { value: router },
++        h(
++          PathnameContext.Provider,
++          { value: "/" },
++          h(AuthProvider, null, h(FavoritesProvider, null, h(CartProvider, null, h(CartToastProvider, null, child))))
++        )
++      );
++    const html = renderToStaticMarkup(wrap(h(Navbar)));
++    assert.match(html, /data-auth-status="loading"/);
++    assert.doesNotMatch(html, />Log In<|>Sign Up</);
++    // No visible counter badge before the real numbers are known.
++    assert.doesNotMatch(html, /class="badge/);
++    // The heart has a reserved (empty) slot, so signing in can't shift the header.
++    assert.match(html, /class="favoritesSlot"><\/span>/);
++  });
++
++  it("protected-page skeleton renders instead of a blank page", async () => {
++    const { default: Skeleton } = await import("../src/components/shared/AccountPageSkeleton/AccountPageSkeleton");
++    const html = renderToStaticMarkup(h(Skeleton));
++    assert.match(html, /data-testid="account-skeleton"/);
++    assert.match(html, /aria-busy="true"/);
++  });
++});
+diff --git a/tests/css-modules-stub.cjs b/tests/css-modules-stub.cjs
+new file mode 100644
+index 0000000..94ee37f
+--- /dev/null
++++ b/tests/css-modules-stub.cjs
+@@ -0,0 +1,9 @@
++// Test-only: lets component tests import "*.module.css". Each class name maps
++// to itself, so rendered HTML still contains recognisable class names.
++require.extensions[".css"] = (module) => {
++  const map = new Proxy(
++    {},
++    { get: (_t, key) => (typeof key === "string" && key !== "__esModule" && key !== "then" ? key : undefined) }
++  );
++  module.exports = map;
++};

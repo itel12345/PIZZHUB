@@ -1,87 +1,14 @@
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.75rem;
-  border-radius: 1.25rem;
-  background: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(16px);
-}
-
-.heading {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.option {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  padding: 1rem 1.1rem;
-  border-radius: 0.9rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-glass-border);
-  cursor: pointer;
-  transition: border-color 180ms ease, background 180ms ease;
-}
-
-.option:hover {
-  border-color: var(--color-orange);
-}
-
-.optionSelected {
-  border-color: var(--color-orange);
-  background: rgba(255, 122, 0, 0.08);
-}
-
-.radioInput {
-  margin-top: 0.2rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--color-orange);
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.radioInput:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 2px;
-}
-
-.optionContent {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.optionLabel {
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.optionDescription {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.error {
-  font-size: var(--text-xs);
-  color: #ff7a7a;
-  margin: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .option {
-    transition: none;
-  }
-}
+.section { padding: 1.25rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+.heading { font-size: var(--text-xl); margin-bottom: 1rem; }
+.options { display: flex; flex-direction: column; gap: 0.6rem; }
+.option { display: flex; align-items: center; gap: 0.85rem; padding: 0.9rem 1rem; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-background); cursor: pointer; transition: border-color 0.15s ease; }
+.option:hover { border-color: var(--color-text-secondary); }
+.optionSelected, .optionSelected:hover { border-color: var(--color-accent); }
+.optionDisabled { opacity: 0.5; cursor: not-allowed; }
+.radioInput { width: 20px; height: 20px; flex: none; accent-color: var(--color-accent); }
+.optionContent { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+.optionLabel { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: var(--text-sm); font-weight: var(--font-semibold); color: var(--color-text); }
+.optionDescription { font-size: var(--text-xs); color: var(--color-text-secondary); }
+.comingSoonBadge { padding: 0.1rem 0.55rem; border-radius: var(--radius-pill); border: 1px solid var(--color-border); font-size: 0.6875rem; color: var(--color-text-secondary); }
+.error { margin-top: 0.6rem; font-size: var(--text-xs); color: var(--status-bad-text); }
+.paystackMark { display: inline-flex; align-items: center; padding: 0.2rem 0.7rem; border-radius: 8px; background: var(--color-white); color: var(--color-on-white); font-family: var(--font-sans); font-size: 0.8125rem; font-weight: var(--font-bold); letter-spacing: -0.01em; line-height: 1.2; }

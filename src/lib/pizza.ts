@@ -33,6 +33,10 @@ export interface Pizza {
   image: string;
   isPremium?: boolean;
   addedAt: number;
+  /** false = Sold Out: listed, but cannot be bought. */
+  isAvailable: boolean;
+  /** Only ever true in admin views; archived pizzas are never public. */
+  isArchived?: boolean;
 }
 
 /** Builds the app-wide string id ("p-07") from a numeric database id. */
@@ -67,5 +71,7 @@ export function toPizzaDTO(pizza: PizzaModel): Pizza {
     image: pizza.image,
     isPremium: pizza.isPremium ?? false,
     addedAt: pizza.addedAt,
+    isAvailable: pizza.isAvailable ?? true,
+    isArchived: pizza.isArchived ?? false,
   };
 }

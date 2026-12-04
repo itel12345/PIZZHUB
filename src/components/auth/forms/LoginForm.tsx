@@ -19,6 +19,7 @@ import {
   EMAIL_NOT_VERIFIED_CODE,
   resendVerificationEmail,
 } from "@/lib/auth-client";
+import { isSafeRedirectTarget } from "@/lib/safe-redirect";
 import styles from "./LoginForm.module.css";
 
 interface LoginFormValues {
@@ -39,12 +40,6 @@ type LoginFormErrors = Partial<Record<keyof LoginFormValues, string>>;
  * external redirect) or "/\" (some browsers normalize backslash to
  * forward-slash, same bypass).
  */
-function isSafeRedirectTarget(value: string | null | undefined): value is string {
-  if (!value) return false;
-  if (!value.startsWith("/")) return false;
-  if (value.startsWith("//") || value.startsWith("/\\")) return false;
-  return true;
-}
 
 interface LoginFormProps {
   onSwitchToSignup: () => void;
@@ -68,11 +63,11 @@ export default function LoginForm({
     email: "",
     password: "",
   });
-  const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<LoginFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Shown only when the server answers EMAIL_NOT_VERIFIED, which it does
   // only once verification has been switched on for the site.
+  const [formError, setFormError] = useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [resendNote, setResendNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -113,6 +108,7 @@ export default function LoginForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFormError(null);
     const nextErrors = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -138,7 +134,7 @@ export default function LoginForm({
           setResendNote(null);
           return;
         }
-        alert(data.error || "Login failed.");
+        setFormError(data.error || "Login failed.");
         return;
       }
 
@@ -159,7 +155,6 @@ if (isSafeRedirectTarget(redirectTo)) {
   router.refresh();
 }
 
-alert(data.message);
 
 setValues({
   email: "",
@@ -167,7 +162,7 @@ setValues({
 });
     } catch (error) {
       console.error(error);
-      alert("Something went wrong.");
+      setFormError("Something went wrong. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -197,16 +192,6 @@ setValues({
       />
 
       <div className={styles.row}>
-        <label className={styles.checkboxLabel}>
-          <input
-            type="checkbox"
-            className={styles.checkbox}
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-          />
-          Remember me
-        </label>
-
         <button
           type="button"
           className={styles.linkButton}
@@ -215,6 +200,12 @@ setValues({
           Forgot password?
         </button>
       </div>
+
+      {formError && (
+        <p className={styles.noticeError} role="alert">
+          {formError}
+        </p>
+      )}
 
       {needsVerification && (
         <div className={styles.notice} role="status">

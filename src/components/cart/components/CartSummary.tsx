@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "../hooks/useCart";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import type { PublicSiteSettingsDTO } from "@/lib/settings";
+import { formatCedis } from "@/lib/format";
 import styles from "./CartSummary.module.css";
 
 interface CartSummaryProps {
@@ -35,11 +36,11 @@ export function CartSummary({ initialSettings }: CartSummaryProps) {
       <dl className={styles.rows}>
         <div className={styles.row}>
           <dt>Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</dt>
-          <dd>${subtotal.toFixed(2)}</dd>
+          <dd>{formatCedis(subtotal)}</dd>
         </div>
         <div className={styles.row}>
           <dt>Delivery Fee</dt>
-          <dd>${deliveryFee.toFixed(2)}</dd>
+          <dd>{formatCedis(deliveryFee)}</dd>
         </div>
       </dl>
 
@@ -47,7 +48,7 @@ export function CartSummary({ initialSettings }: CartSummaryProps) {
 
       <div className={styles.grandTotalRow}>
         <span>Grand Total</span>
-        <span className={styles.grandTotalValue}>${grandTotal.toFixed(2)}</span>
+        <span className={styles.grandTotalValue}>{formatCedis(grandTotal)}</span>
       </div>
 
       <button

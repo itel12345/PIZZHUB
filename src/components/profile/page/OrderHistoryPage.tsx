@@ -1,30 +1,18 @@
-// src/components/profile/page/OrderHistoryPage.tsx
-//
-// Same auth-guard pattern as ProfilePage.tsx (this file's sibling) —
-// redirect to "/" once we know for certain there's no authenticated
-// user, never while auth is still hydrating from storage.
-
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense } from "react";
 import Link from "next/link";
-import { useAuth } from "@/components/auth";
 import { OrderHistoryList } from "../components/OrderHistoryList";
+import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
+import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
 import styles from "./OrderHistoryPage.module.css";
 
 export function OrderHistoryPage() {
-  const { isAuthenticated, isHydrated } = useAuth();
-  const router = useRouter();
+  const authStatus = useRequireAuth("/login?redirect=%2Fprofile%2Forders");
 
-  useEffect(() => {
-    if (isHydrated && !isAuthenticated) {
-      router.replace("/");
-    }
-  }, [isHydrated, isAuthenticated, router]);
 
-  if (!isHydrated || !isAuthenticated) {
-    return null;
+  if (authStatus !== "authenticated") {
+    return <AccountPageSkeleton />;
   }
 
   return (
@@ -37,8 +25,10 @@ export function OrderHistoryPage() {
           <h1 className={styles.heading}>Order History</h1>
           <p className={styles.subheading}>Everything you&apos;ve ordered from us.</p>
         </div>
-
-        <OrderHistoryList />
+        {/* useSearchParams (inside the list) needs a Suspense boundary on a prerendered page */}
+        <Suspense fallback={null}>
+          <OrderHistoryList />
+        </Suspense>
       </div>
     </div>
   );

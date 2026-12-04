@@ -1,8 +1,7 @@
-// src/components/admin/customers/components/CustomersTable.tsx
-
 import type { AdminCustomerListItem } from "@/lib/customers";
 import RoleBadge from "./RoleBadge";
 import styles from "./CustomersTable.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface CustomersTableProps {
   customers: AdminCustomerListItem[];
@@ -11,7 +10,13 @@ interface CustomersTableProps {
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+  return date.toLocaleDateString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium" });
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
 }
 
 export default function CustomersTable({ customers }: CustomersTableProps) {
@@ -24,36 +29,23 @@ export default function CustomersTable({ customers }: CustomersTableProps) {
   }
 
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Customer</th>
-            <th scope="col">Role</th>
-            <th scope="col">Joined</th>
-            <th scope="col">Orders</th>
-            <th scope="col">Total spent</th>
-            <th scope="col">Favorites</th>
-          </tr>
-        </thead>
-        <tbody>
-          {customers.map((customer) => (
-            <tr key={customer.id}>
-              <td data-label="Customer">
-                <div className={styles.customerName}>{customer.name}</div>
-                <div className={styles.customerEmail}>{customer.email}</div>
-              </td>
-              <td data-label="Role">
-                <RoleBadge role={customer.role} />
-              </td>
-              <td data-label="Joined">{formatDate(customer.joinedAt)}</td>
-              <td data-label="Orders">{customer.orderCount}</td>
-              <td data-label="Total spent">GHS {customer.totalSpent.toFixed(2)}</td>
-              <td data-label="Favorites">{customer.favoriteCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className={styles.grid}>
+      {customers.map((customer) => (
+        <li key={customer.id} className={styles.card}>
+          <span className={styles.avatar} aria-hidden="true">{initials(customer.name)}</span>
+          <div className={styles.identity}>
+            <p className={styles.customerName}>{customer.name}</p>
+            <p className={styles.customerEmail}>{customer.email}</p>
+          </div>
+          <RoleBadge role={customer.role} />
+          <dl className={styles.facts}>
+            <div><dt>Joined</dt><dd>{formatDate(customer.joinedAt)}</dd></div>
+            <div><dt>Orders</dt><dd>{customer.orderCount}</dd></div>
+            <div><dt>Total Spent</dt><dd className={styles.spent}>{formatCedis(customer.totalSpent)}</dd></div>
+            <div><dt>Favorites</dt><dd>{customer.favoriteCount}</dd></div>
+          </dl>
+        </li>
+      ))}
+    </ul>
   );
 }

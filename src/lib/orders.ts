@@ -13,6 +13,7 @@ import { getCartSummary, clearCart } from "./cart";
 import { initializeTransaction, amountToKobo } from "./paystack";
 import { getSiteSettings, computeTax, getEnabledPaystackChannels } from "./settings";
 import { createNotification } from "./notifications";
+import { assertPurchasable } from "./catalog";
 import type { CheckoutInput } from "./validation/checkout";
 import { Prisma, type NotificationType } from "@/generated/prisma/client";
 
@@ -150,6 +151,13 @@ export async function createCodOrder(
   const total = cartSummary.subtotal + settings.deliveryFee + tax;
 
   const order = await prisma.$transaction(async (tx) => {
+    // Re-checked inside the transaction that creates the order, so a
+    // pizza archived or sold out a moment ago cannot slip through.
+    await assertPurchasable(
+      cartSummary.items.map((item) => item.pizzaId),
+      tx
+    );
+
     const created = await tx.order.create({
       data: {
         userId,
@@ -249,6 +257,9 @@ export async function createOnlinePendingOrder(
   if (cartSummary.items.length === 0) {
     throw new EmptyCartError("Your cart is empty.");
   }
+
+  // Refuse before any PENDING row (or Paystack transaction) exists.
+  await assertPurchasable(cartSummary.items.map((item) => item.pizzaId));
 
   const tax = computeTax(cartSummary.subtotal, settings.taxRate);
   const total = cartSummary.subtotal + settings.deliveryFee + tax;

@@ -46,9 +46,9 @@ export async function POST(request: NextRequest) {
     // a 500; answer 404 instead.
     const pizza = await prisma.pizza.findUnique({
       where: { id: result.data.pizzaId },
-      select: { id: true },
+      select: { id: true, isArchived: true },
     });
-    if (!pizza) {
+    if (!pizza || pizza.isArchived) {
       return NextResponse.json({ error: "Pizza not found." }, { status: 404 });
     }
 

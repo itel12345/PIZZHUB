@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, description, price, image, category, rating, ingredients, isPremium } =
+    const { name, description, price, image, category, rating, ingredients, isPremium, isAvailable } =
       result.data;
 
     // There's no legacy value to grandfather in on create — every new
@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
         rating,
         ingredients,
         isPremium,
+        isAvailable: isAvailable ?? true,
         // addedAt is a Postgres `Int` (max ~2.1 billion) — Date.now()
         // returns milliseconds (13 digits, ~1.78 trillion right now),
         // which overflows it. Epoch SECONDS (10 digits, ~1.78 billion)

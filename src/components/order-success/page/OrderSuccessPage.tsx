@@ -25,6 +25,7 @@ import { useOrder, type Order } from "@/components/orders";
 import { useCart } from "@/components/cart";
 import { getStoredAuthToken } from "@/components/auth";
 import styles from "./OrderSuccessPage.module.css";
+import { formatCedis } from "@/lib/format";
 
 // Human-readable labels for the value-based options chosen in Checkout.
 // Kept local to this file rather than imported from DeliveryMethod/
@@ -45,7 +46,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
 function formatPlacedAt(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString("en-GB", { timeZone: "Africa/Accra",
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -313,11 +314,11 @@ export function OrderSuccessPage() {
                     <div className={styles.itemDetails}>
                       <span className={styles.itemName}>{item.name}</span>
                       <span className={styles.itemMeta}>
-                        Qty {item.quantity} · ${item.price.toFixed(2)} each
+                        Qty {item.quantity} · {formatCedis(item.price)} each
                       </span>
                     </div>
                     <span className={styles.itemTotal}>
-                      ${(item.price * item.quantity).toFixed(2)}
+                      {formatCedis(item.price * item.quantity)}
                     </span>
                   </li>
                 ))}
@@ -328,15 +329,15 @@ export function OrderSuccessPage() {
               <dl className={styles.totalsGrid}>
                 <div className={styles.totalRow}>
                   <dt>Subtotal</dt>
-                  <dd>${order.subtotal.toFixed(2)}</dd>
+                  <dd>{formatCedis(order.subtotal)}</dd>
                 </div>
                 <div className={styles.totalRow}>
                   <dt>Delivery Fee</dt>
-                  <dd>${order.deliveryFee.toFixed(2)}</dd>
+                  <dd>{formatCedis(order.deliveryFee)}</dd>
                 </div>
                 <div className={styles.totalRow}>
                   <dt>Tax</dt>
-                  <dd>${order.tax.toFixed(2)}</dd>
+                  <dd>{formatCedis(order.tax)}</dd>
                 </div>
               </dl>
 
@@ -345,7 +346,7 @@ export function OrderSuccessPage() {
               <div className={styles.grandTotalRow}>
                 <span>Grand Total</span>
                 <span className={styles.grandTotalValue}>
-                  ${order.total.toFixed(2)}
+                  {formatCedis(order.total)}
                 </span>
               </div>
             </section>
@@ -355,10 +356,10 @@ export function OrderSuccessPage() {
         {/* SECTION 5 — Action Buttons */}
         <div className={styles.actions}>
           <Link href="/" className={styles.homeButton}>
-            🏠 Back Home
+            Back Home
           </Link>
           <Link href="/menu" className={styles.menuButton}>
-            🍕 Browse Menu
+            Browse Menu
           </Link>
         </div>
       </div>

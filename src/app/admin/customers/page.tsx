@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getCustomersForAdmin, type AdminCustomerRoleFilter } from "@/lib/customers";
 import { CustomersPage } from "@/components/admin/customers";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "Customers — PizzHub Admin",
@@ -30,12 +31,15 @@ export default async function AdminCustomersPage({ searchParams }: AdminCustomer
     ? (rawRole as AdminCustomerRoleFilter)
     : "all";
 
-  const { customers, total } = await getCustomersForAdmin({
-    page,
-    pageSize: PAGE_SIZE,
-    role,
-    query,
-  });
+  const [{ customers, total }, userCount, adminCount, spendByUser] = await Promise.all([
+    getCustomersForAdmin({ page, pageSize: PAGE_SIZE, role, query }),
+    // Whole-store figures for the summary chips (read-only, ignore filters).
+    prisma.user.count(),
+    prisma.user.count({ where: { role: "ADMIN" } }),
+    // Same definition of "spent" as the cards: CONFIRMED orders only.
+    prisma.order.groupBy({ by: ["userId"], where: { status: "CONFIRMED" }, _sum: { total: true } }),
+  ]);
+  const topSpend = spendByUser.reduce((max, row) => Math.max(max, row._sum.total ?? 0), 0);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -44,6 +48,7 @@ export default async function AdminCustomersPage({ searchParams }: AdminCustomer
     <CustomersPage
       customers={customers}
       total={total}
+      stats={{ userCount, adminCount, topSpend }}
       page={safePage}
       totalPages={totalPages}
       query={query}

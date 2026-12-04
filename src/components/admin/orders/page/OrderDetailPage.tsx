@@ -5,6 +5,7 @@ import type { OrderDTO } from "@/lib/orders";
 import OrderStatusBadge from "../components/OrderStatusBadge";
 import OrderStatusControl from "../components/OrderStatusControl";
 import styles from "./OrderDetailPage.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface OrderDetailPageProps {
   order: OrderDTO;
@@ -13,7 +14,7 @@ interface OrderDetailPageProps {
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" });
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -116,7 +117,7 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
                 {item.name} <span className={styles.itemQty}>× {item.quantity}</span>
               </span>
               <span className={styles.itemPrice}>
-                GHS {(item.price * item.quantity).toFixed(2)}
+                {formatCedis(item.price * item.quantity)}
               </span>
             </li>
           ))}
@@ -125,15 +126,15 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
         <dl className={styles.totals}>
           <div>
             <dt>Subtotal</dt>
-            <dd>GHS {order.subtotal.toFixed(2)}</dd>
+            <dd>{formatCedis(order.subtotal)}</dd>
           </div>
           <div>
             <dt>Delivery fee</dt>
-            <dd>GHS {order.deliveryFee.toFixed(2)}</dd>
+            <dd>{formatCedis(order.deliveryFee)}</dd>
           </div>
           <div className={styles.totalRow}>
             <dt>Total</dt>
-            <dd>GHS {order.total.toFixed(2)}</dd>
+            <dd>{formatCedis(order.total)}</dd>
           </div>
         </dl>
       </div>

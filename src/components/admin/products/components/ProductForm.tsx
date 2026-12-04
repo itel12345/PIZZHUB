@@ -40,6 +40,7 @@ const DEFAULTS: ProductFormValues = {
   rating: 4.5,
   ingredients: [],
   isPremium: false,
+  isAvailable: true,
 };
 
 export default function ProductForm({
@@ -72,6 +73,9 @@ export default function ProductForm({
   const [isPremium, setIsPremium] = useState(
     initialValues?.isPremium ?? DEFAULTS.isPremium
   );
+  const [isAvailable, setIsAvailable] = useState(
+    initialValues?.isAvailable ?? DEFAULTS.isAvailable
+  );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   // Server errors take over once a submit attempt has round-tripped
@@ -94,6 +98,7 @@ export default function ProductForm({
         .map((item) => item.trim())
         .filter(Boolean),
       isPremium,
+      isAvailable,
     };
 
     const result = productInputSchema.safeParse(candidate);
@@ -254,6 +259,18 @@ export default function ProductForm({
               onChange={(e) => setIsPremium(e.target.checked)}
             />
             Chef&apos;s Selection (premium)
+          </label>
+        </div>
+
+        <div className={styles.fieldCheckbox}>
+          <label htmlFor={fieldId("isAvailable")}>
+            <input
+              id={fieldId("isAvailable")}
+              type="checkbox"
+              checked={isAvailable}
+              onChange={(e) => setIsAvailable(e.target.checked)}
+            />
+            Available to order (untick to mark Sold Out)
           </label>
         </div>
       </div>

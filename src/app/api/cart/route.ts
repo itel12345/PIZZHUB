@@ -12,9 +12,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser, AuthError } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { addItemToCart, clearCart, getCartSummary } from "@/lib/cart";
 import { addCartItemSchema } from "@/lib/validation/cart";
+import { assertPurchasable, ProductUnavailableError } from "@/lib/catalog";
 
 export async function GET(request: NextRequest) {
   try {
@@ -50,19 +50,21 @@ export async function POST(request: NextRequest) {
 
     // Same rule mergeGuestCart applies: a pizza an admin has since
     // deleted must not reach the foreign key and surface as a 500.
-    const pizza = await prisma.pizza.findUnique({
-      where: { id: pizzaId },
-      select: { id: true },
-    });
-    if (!pizza) {
-      return NextResponse.json({ error: "Pizza not found." }, { status: 404 });
-    }
+    // Archived and sold-out pizzas are refused here, on the server.
+    await assertPurchasable([pizzaId]);
 
     const summary = await addItemToCart(userId, pizzaId, quantity);
     return NextResponse.json(summary, { status: 200 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
+    }
+
+    if (error instanceof ProductUnavailableError) {
+      return NextResponse.json(
+        { error: error.message, code: error.kind === "sold-out" ? "SOLD_OUT" : "UNAVAILABLE" },
+        { status: error.kind === "missing" ? 404 : 409 }
+      );
     }
 
     console.error(error);

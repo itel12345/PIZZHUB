@@ -70,14 +70,19 @@ export default async function AdminProductsPage({
       ? params.category
       : undefined;
 
+  // ?view=archived shows archived pizzas (with a Restore button).
+  const showArchived = params.view === "archived";
+
   const where: Prisma.PizzaWhereInput = {
+    isArchived: showArchived,
     ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
     ...(category ? { category } : {}),
   };
 
   // Single round trip for both the page of rows and the total count,
   // instead of two sequential awaits.
-  const [pizzas, total] = await Promise.all([
+  // Whole-menu figures for the summary chips (independent of the filters).
+  const [pizzas, total, menuTotal, topRated, premiumCount, archivedCount] = await Promise.all([
     prisma.pizza.findMany({
       where,
       orderBy: toOrderBy(sort),
@@ -85,6 +90,10 @@ export default async function AdminProductsPage({
       take: PAGE_SIZE,
     }),
     prisma.pizza.count({ where }),
+    prisma.pizza.count({ where: { isArchived: false } }),
+    prisma.pizza.aggregate({ where: { isArchived: false }, _max: { rating: true } }),
+    prisma.pizza.count({ where: { isArchived: false, isPremium: true } }),
+    prisma.pizza.count({ where: { isArchived: true } }),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -94,11 +103,14 @@ export default async function AdminProductsPage({
     <ProductsPage
       pizzas={pizzas.map(toPizzaDTO)}
       total={total}
+      stats={{ menuTotal, topRating: topRated._max.rating ?? null, premiumCount }}
       page={safePage}
       totalPages={totalPages}
       query={query}
       sort={sort}
       category={category}
+      view={showArchived ? "archived" : "active"}
+      archivedCount={archivedCount}
     />
   );
 }

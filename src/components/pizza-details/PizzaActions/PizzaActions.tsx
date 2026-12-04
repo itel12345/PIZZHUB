@@ -13,6 +13,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import FavoriteButton from "@/components/menu/PizzaCard/FavoriteButton";
 import { useFavorites } from "@/components/favorites";
 import { useCart, useCartToast } from "@/components/cart";
@@ -23,6 +24,8 @@ interface PizzaActionsProps {
   pizzaName: string;
   pizzaImage: string;
   pizzaPrice: number;
+  /** false = Sold Out: ordering is disabled (the server enforces it too). */
+  isAvailable?: boolean;
 }
 
 export default function PizzaActions({
@@ -30,8 +33,11 @@ export default function PizzaActions({
   pizzaName,
   pizzaImage,
   pizzaPrice,
+  isAvailable = true,
 }: PizzaActionsProps) {
+  const router = useRouter();
   const [quantity, setQuantity] = useState(1);
+  const [ordering, setOrdering] = useState(false);
   const [added, setAdded] = useState(false);
   // Same global favorites source as PizzaCard and the Navbar badge — one
   // source of truth, per the spec.
@@ -41,6 +47,7 @@ export default function PizzaActions({
   const { showAddedToast, showQuantityUpdatedToast } = useCartToast();
 
   const handleAdd = async () => {
+    if (!isAvailable) return;
     // Captured before the add resolves — same reasoning as PizzaCard's
     // handleAdd: items only reflects the post-add state once this
     // component re-renders after the promise settles.
@@ -63,12 +70,28 @@ export default function PizzaActions({
     }
   };
 
+  // "Order Now": add the chosen quantity, then go straight to checkout.
+  const handleOrderNow = async () => {
+    if (!isAvailable) return;
+    setOrdering(true);
+    const succeeded = await addToCart(
+      { pizzaId, name: pizzaName, image: pizzaImage, price: pizzaPrice },
+      quantity
+    );
+    if (succeeded) {
+      router.push("/checkout");
+    } else {
+      setOrdering(false);
+    }
+  };
+
   return (
     <div className={styles.actions}>
       <div className={styles.stepper}>
         <button
           type="button"
           className={styles.stepperButton}
+          disabled={!isAvailable}
           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
           aria-label={`Decrease quantity of ${pizzaName}`}
         >
@@ -80,6 +103,7 @@ export default function PizzaActions({
         <button
           type="button"
           className={styles.stepperButton}
+          disabled={!isAvailable}
           onClick={() => setQuantity((q) => Math.min(9, q + 1))}
           aria-label={`Increase quantity of ${pizzaName}`}
         >
@@ -91,8 +115,17 @@ export default function PizzaActions({
         type="button"
         className={`${styles.addButton} ${added ? styles.addButtonActive : ""}`}
         onClick={handleAdd}
+        disabled={!isAvailable}
       >
-        {added ? "Added" : "Add to Cart"}
+        {!isAvailable ? "Sold Out" : added ? "Added" : "Add to Cart"}
+      </button>
+      <button
+        type="button"
+        className={styles.orderButton}
+        onClick={handleOrderNow}
+        disabled={ordering || !isAvailable}
+      >
+        {ordering ? "Opening checkout…" : "Order Now"}
       </button>
 
       <div className={styles.favoriteSlot}>

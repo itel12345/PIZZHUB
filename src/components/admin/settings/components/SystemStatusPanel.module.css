@@ -1,6 +1,6 @@
 .panel {
   border: 1px solid var(--color-glass-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   padding: 1.25rem;
   display: flex;
@@ -48,17 +48,17 @@
 }
 
 .ok {
-  color: #4ade80;
+  color: var(--status-ok-text);
 }
 
 .ok .dot {
-  background: #4ade80;
+  background: var(--status-ok-text);
 }
 
 .bad {
-  color: #f87171;
+  color: var(--status-bad-text);
 }
 
 .bad .dot {
-  background: #f87171;
+  background: var(--status-bad-text);
 }

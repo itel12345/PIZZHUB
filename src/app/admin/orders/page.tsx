@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getOrdersForAdmin, type AdminOrderStatusFilter } from "@/lib/orders";
 import { OrdersPage } from "@/components/admin/orders";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "Orders — PizzHub Admin",
@@ -30,7 +31,19 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
     ? (rawStatus as AdminOrderStatusFilter)
     : "all";
 
-  const { orders, total } = await getOrdersForAdmin({ page, pageSize: PAGE_SIZE, status, query });
+  const [{ orders, total }, grouped] = await Promise.all([
+    getOrdersForAdmin({ page, pageSize: PAGE_SIZE, status, query }),
+    // Whole-store counts for the summary chips (read-only, ignores filters).
+    prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+  ]);
+  const countOf = (value: "PENDING" | "CONFIRMED" | "CANCELLED") =>
+    grouped.find((row) => row.status === value)?._count._all ?? 0;
+  const counts = {
+    all: grouped.reduce((sum, row) => sum + row._count._all, 0),
+    confirmed: countOf("CONFIRMED"),
+    pending: countOf("PENDING"),
+    cancelled: countOf("CANCELLED"),
+  };
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -39,6 +52,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
     <OrdersPage
       orders={orders}
       total={total}
+      counts={counts}
       page={safePage}
       totalPages={totalPages}
       query={query}

@@ -1,5 +1,15 @@
-.page {
-  /* Intentionally no background — .glow-container shows through,
-     consistent with every other page. */
-  min-height: 100vh;
+.page { max-width: 1200px; margin: 0 auto; padding: 2.5rem 1rem 1rem; display: flex; flex-direction: column; gap: 3rem; }
+.top { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+.intro { display: flex; flex-direction: column; gap: 1rem; }
+.heading { font-size: var(--text-5xl); }
+.lead { color: var(--color-text-secondary); max-width: 30rem; }
+.infoCard { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+.infoIcon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); }
+.infoIcon svg { width: 22px; height: 22px; }
+.infoTitle { font-weight: var(--font-semibold); }
+.infoText { font-size: var(--text-sm); color: var(--color-text-secondary); }
+@media (min-width: 900px) {
+  .page { padding: 4rem 2rem 1rem; gap: 4rem; }
+  .top { grid-template-columns: 1fr 1fr; gap: 3rem; }
+  .heading { font-size: clamp(3rem, 4.5vw, 4rem); }
 }

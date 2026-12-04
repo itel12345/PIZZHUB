@@ -15,6 +15,8 @@ export interface ProductFormValues {
   rating: number;
   ingredients: string[];
   isPremium: boolean;
+  /** Available (true) / Sold Out (false). */
+  isAvailable: boolean;
 }
 
 export const CATEGORY_OPTIONS: PizzaCategory[] = [

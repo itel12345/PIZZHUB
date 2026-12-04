@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { assertPurchasable, ProductUnavailableError } from "@/lib/catalog";
 import { findOwnedCartItem, getCartSummary } from "@/lib/cart";
 import { updateCartItemQuantitySchema } from "@/lib/validation/cart";
 
@@ -39,6 +40,12 @@ export async function PATCH(
       return NextResponse.json({ error: "Cart item not found." }, { status: 404 });
     }
 
+    // Lowering a quantity is always allowed (that is how a customer
+    // gets out of a sold-out line); raising it needs a buyable pizza.
+    if (result.data.quantity > owned.quantity) {
+      await assertPurchasable([owned.pizzaId]);
+    }
+
     await prisma.cartItem.update({
       where: { id },
       data: { quantity: result.data.quantity },
@@ -49,6 +56,13 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
+    }
+
+    if (error instanceof ProductUnavailableError) {
+      return NextResponse.json(
+        { error: error.message, code: error.kind === "sold-out" ? "SOLD_OUT" : "UNAVAILABLE" },
+        { status: error.kind === "missing" ? 404 : 409 }
+      );
     }
 
     console.error(error);

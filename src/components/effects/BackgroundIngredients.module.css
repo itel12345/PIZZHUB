@@ -1,0 +1,4 @@
+.layer { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; display: none; }
+.piece { position: absolute; display: block; opacity: 0.9; transform-origin: center; }
+/* Edges are only free on wide screens; below this the pieces would sit behind text. */
+@media (min-width: 1200px) { .layer { display: block; } }

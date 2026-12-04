@@ -28,7 +28,7 @@
 }
 
 .link:hover {
-  color: var(--color-orange);
+  color: var(--color-accent);
 }
 
 .current {

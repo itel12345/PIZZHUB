@@ -15,8 +15,8 @@ interface MobileNavLinksProps {
    *  still showing from last time. */
   isOpen?: boolean;
   onNavigate?: () => void;
-  onOpenLogin?: () => void;
-  onOpenSignup?: () => void;
+  loginHref?: string;
+  signupHref?: string;
 }
 
 /**
@@ -41,11 +41,11 @@ interface MobileNavLinksProps {
 export default function MobileNavLinks({
   isOpen,
   onNavigate,
-  onOpenLogin,
-  onOpenSignup,
+  loginHref = "/login",
+  signupHref = "/login?view=signup",
 }: MobileNavLinksProps): import("react").JSX.Element {
   const pathname = usePathname();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { status, user, logout } = useAuth();
   const { isAccountPanelOpen, openAccountPanel, closeAccountPanel } =
     useAccountPanel();
 
@@ -58,8 +58,8 @@ export default function MobileNavLinks({
   }, [isOpen, closeAccountPanel]);
 
   const handleLogout = () => {
-    logout();
     onNavigate?.();
+    void logout();
   };
 
   return (
@@ -98,7 +98,7 @@ export default function MobileNavLinks({
             <ul className={styles.group}>
               <NavRow
                 href="/about"
-                label="About"
+                label="About Us"
                 icon={<InfoIcon />}
                 isActive={pathname === "/about"}
                 onNavigate={onNavigate}
@@ -117,7 +117,13 @@ export default function MobileNavLinks({
 
             <div className={styles.divider} aria-hidden="true" />
 
-            {isAuthenticated && user ? (
+            {status === "loading" ? (
+              // Same box as the real controls: never sign-in UI while the
+              // stored session is still being read.
+              <div className={styles.authSection} aria-hidden="true" data-testid="auth-placeholder">
+                <span className={styles.authPlaceholder} />
+              </div>
+            ) : status === "authenticated" && user ? (
               <div className={styles.authSection}>
                 <button
                   type="button"
@@ -141,20 +147,12 @@ export default function MobileNavLinks({
               </div>
             ) : (
               <div className={styles.authSection}>
-                <button
-                  type="button"
-                  onClick={() => onOpenLogin?.()}
-                  className={styles.loginLink}
-                >
-                  Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenSignup?.()}
-                  className={styles.signUpLink}
-                >
+                <Link href={loginHref} onClick={onNavigate} className={styles.loginLink}>
+                  Log In
+                </Link>
+                <Link href={signupHref} onClick={onNavigate} className={styles.signUpLink}>
                   Sign Up
-                </button>
+                </Link>
               </div>
             )}
           </div>

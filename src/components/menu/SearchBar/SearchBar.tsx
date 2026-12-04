@@ -31,7 +31,7 @@ export default function SearchBar({ value, onChange }: SearchBarProps) {
       <input
         type="text"
         className={styles.input}
-        placeholder="Search for a pizza, ingredient…"
+        placeholder="Search dishes…"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label="Search the menu"

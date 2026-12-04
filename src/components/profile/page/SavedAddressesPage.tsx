@@ -4,25 +4,18 @@
 
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useAuth } from "@/components/auth";
 import { AddressList } from "../components/AddressList";
+import { useRequireAuth } from "@/components/auth/hooks/useRequireAuth";
+import { AccountPageSkeleton } from "@/components/shared/AccountPageSkeleton";
 import styles from "./SavedAddressesPage.module.css";
 
 export function SavedAddressesPage() {
-  const { isAuthenticated, isHydrated } = useAuth();
-  const router = useRouter();
+  const authStatus = useRequireAuth("/");
 
-  useEffect(() => {
-    if (isHydrated && !isAuthenticated) {
-      router.replace("/");
-    }
-  }, [isHydrated, isAuthenticated, router]);
 
-  if (!isHydrated || !isAuthenticated) {
-    return null;
+  if (authStatus !== "authenticated") {
+    return <AccountPageSkeleton />;
   }
 
   return (

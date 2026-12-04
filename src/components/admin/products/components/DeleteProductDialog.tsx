@@ -98,12 +98,13 @@ export default function DeleteProductDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="delete-dialog-title" className={styles.title}>
-          Delete {pizza.name}?
+          Archive {pizza.name}?
         </h2>
 
         <p id="delete-dialog-body" className={styles.body}>
-          This permanently removes it from the menu and the database. This
-          can&apos;t be undone.
+          This removes it from the menu and from every customer&apos;s cart.
+          Past orders and sales figures keep it. To keep it on the menu but
+          stop orders, use &ldquo;Mark sold out&rdquo; instead.
         </p>
 
         {error && (
@@ -128,7 +129,7 @@ export default function DeleteProductDialog({
             onClick={onConfirm}
             disabled={deleting}
           >
-            {deleting ? "Deleting…" : "Delete Pizza"}
+            {deleting ? "Archiving…" : "Archive Pizza"}
           </button>
         </div>
       </div>

@@ -21,7 +21,7 @@ interface AdminManagementPanelProps {
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+  return date.toLocaleDateString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium" });
 }
 
 export default function AdminManagementPanel({

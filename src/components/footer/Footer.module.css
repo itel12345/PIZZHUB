@@ -1,385 +1,118 @@
-/* ============================================
-   Footer.module.css
-   Premium, minimal footer. Uses the same global
-   --color-background as the rest of the page
-   (previously a separate hardcoded #050505 —
-   close enough to --color-background (#060608)
-   to be imperceptible as an intentional accent,
-   but a real inconsistency against "one
-   consistent black" across the app). Single
-   hairline top border, generous spacing.
-============================================ */
-
+/* Flat, matte footer: no blur, no glow blobs, no scroll-triggered reveal. */
 .footer {
-  position: relative;
-  background: var(--color-background);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-
-  padding: 5rem 3rem 3rem;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3rem;
-
-  opacity: 0;
-  transform: translateY(32px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 1200px;
+  margin: 3rem auto 0;
+  padding: 2.5rem 1rem 2rem;
+  border-top: 1px solid var(--color-border);
 }
 
-.visible {
-  opacity: 1;
-  transform: translateY(0);
+.columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
 }
 
-/* --------------------------------------
-   Top block — logo + description
--------------------------------------- */
-.topBlock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  text-align: center;
-}
-
-.logoWrapper {
-  position: relative;
-  display: inline-flex;
-}
-
-.logoGlow {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 220px;
-  height: 120px;
-  transform: translate(-50%, -50%);
-
-  background: radial-gradient(circle, var(--color-orange) 0%, transparent 70%);
-  filter: blur(50px);
-  opacity: 0.08;
-  z-index: -1;
-  pointer-events: none;
-}
+.brandColumn { display: flex; flex-direction: column; gap: 1rem; }
 
 .logo {
-  font-size: var(--text-3xl);
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
   font-weight: var(--font-bold);
   letter-spacing: -0.02em;
   color: var(--color-text);
+  line-height: 1;
 }
-
-.logoAccent {
-  color: var(--color-orange);
-}
+.logoAccent { color: var(--color-accent); }
 
 .description {
-  max-width: 500px;
-  font-size: var(--text-base);
-  line-height: var(--leading-normal);
+  max-width: 28rem;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
-/* --------------------------------------
-   Divider — thin hairline, same border
-   token as the footer's own top border.
--------------------------------------- */
-.divider {
-  width: 100%;
-  max-width: 1100px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* --------------------------------------
-   Columns
-   Three-column row on desktop, collapsing
-   per the responsive rules below.
--------------------------------------- */
-.columns {
-  width: 100%;
-  max-width: 1100px;
-
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3rem;
-}
-
-/* --------------------------------------
-   Shared column styles (used by
-   FooterLinks, FooterContact,
-   FooterSocials)
--------------------------------------- */
-.column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  text-align: center;
-
-  opacity: 0;
-  transform: translateY(20px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.visible.column {
-  opacity: 1;
-  transform: translateY(0);
-}
+.column { display: flex; flex-direction: column; gap: 0.9rem; }
 
 .columnHeading {
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  letter-spacing: 0.08em;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
-/* --------------------------------------
-   Navigation links
--------------------------------------- */
-.linkList {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.875rem;
-  list-style: none;
-}
-
-.linkItem {
-  opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.visible .linkItem:nth-child(1) { transition-delay: 80ms; }
-.visible .linkItem:nth-child(2) { transition-delay: 160ms; }
-.visible .linkItem:nth-child(3) { transition-delay: 240ms; }
-
-.visible .linkItem {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.link {
-  position: relative;
-  display: inline-block;
-  padding-bottom: 2px;
-
-  font-size: var(--text-base);
   color: var(--color-text);
-  transition: color 0.3s ease;
 }
 
-.link::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: var(--color-orange);
+.linkList, .contactList, .socialList { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+.socialList { flex-direction: row; gap: 0.5rem; }
 
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.link, .contactLink {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  display: inline-block;
+  padding: 0.25rem 0;
+  transition: color 0.15s ease;
 }
-
-.link:hover {
-  color: var(--color-orange);
-}
-
-.link:hover::after {
-  transform: scaleX(1);
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-/* --------------------------------------
-   Contact list
--------------------------------------- */
-.contactList {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.875rem;
-  list-style: none;
-}
+.link:hover, .contactLink:hover { color: var(--color-text); }
 
 .contactItem {
   display: flex;
-  align-items: center;
-  gap: 0.625rem;
-
-  font-size: var(--text-base);
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
-
-  opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-wrap: anywhere;
 }
-
-.visible .contactItem:nth-child(1) { transition-delay: 80ms; }
-.visible .contactItem:nth-child(2) { transition-delay: 160ms; }
-.visible .contactItem:nth-child(3) { transition-delay: 240ms; }
-
-.visible .contactItem {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.contactIcon {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  color: var(--color-orange);
-}
-
-.contactLink {
-  color: var(--color-text-secondary);
-  transition: color 0.3s ease;
-}
-
-.contactLink:hover {
-  color: var(--color-orange);
-}
-
-.contactLink:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-/* --------------------------------------
-   Social icons — circular glass buttons
--------------------------------------- */
-.socialList {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  list-style: none;
-}
-
-.socialItem {
-  opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.visible .socialItem:nth-child(1) { transition-delay: 80ms; }
-.visible .socialItem:nth-child(2) { transition-delay: 160ms; }
-.visible .socialItem:nth-child(3) { transition-delay: 240ms; }
-
-.visible .socialItem {
-  opacity: 1;
-  transform: translateY(0);
-}
+.contactIcon { width: 18px; height: 18px; flex: none; margin-top: 0.2rem; color: var(--color-accent); }
 
 .socialButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-
-  background: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
-  color: var(--color-text-secondary);
-
-  transition:
-    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.3s ease,
-    color 0.3s ease,
-    box-shadow 0.3s ease;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  transition: background-color 0.15s ease;
 }
+.socialButton:hover { background: var(--color-elevated); }
+.socialButton svg { width: 20px; height: 20px; }
 
-.socialButton svg {
-  width: 18px;
-  height: 18px;
-}
-
-.socialButton:hover {
-  transform: translateY(-4px);
-  border-color: var(--color-orange);
-  color: var(--color-orange);
-  box-shadow: 0 0 20px 2px rgba(255, 122, 0, 0.25);
-}
-
-.socialButton:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 3px;
-}
-
-/* --------------------------------------
-   Copyright
--------------------------------------- */
 .copyright {
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-  color: var(--color-text-secondary);
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
   text-align: center;
-  opacity: 0.8;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
-/* ============================================
-   Responsive
-============================================ */
-
-@media (max-width: 1024px) {
-  .footer {
-    padding: 4rem 2rem 2.5rem;
-    gap: 2.5rem;
-  }
-
-  .columns {
-    grid-template-columns: repeat(2, 1fr);
-    row-gap: 2.5rem;
-  }
+/* ---- CTA banner ---- */
+.cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  max-width: 1200px;
+  width: calc(100% - 2rem);
+  min-height: 280px;
+  margin: 3rem auto 0;
+  padding: 2.5rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
 }
+.ctaImage { object-fit: cover; z-index: -2; }
+.ctaShade { position: absolute; inset: 0; z-index: -1; background: rgba(12, 12, 12, 0.55); }
+.ctaText { color: #FFFFFF; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; max-width: 36rem; }
+.ctaTitle { font-size: var(--text-3xl); }
+.ctaActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 
-@media (max-width: 640px) {
-  .footer {
-    padding: 3.5rem 1.5rem 2rem;
-    gap: 2rem;
-  }
-
-  .columns {
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-  }
-}
-
-/* --------------------------------------
-   Reduced motion
--------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .footer,
-  .column,
-  .linkItem,
-  .contactItem,
-  .socialItem {
-    transition: none;
-    opacity: 1;
-    transform: none;
-  }
-
-  .socialButton:hover {
-    transform: none;
-  }
+@media (min-width: 768px) {
+  .footer { padding: 3rem 2rem 2rem; }
+  .columns { grid-template-columns: 1.5fr 1fr 1.2fr; gap: 3rem; }
+  .cta { min-height: 340px; padding: 3rem; }
+  .ctaTitle { font-size: var(--text-4xl); }
 }

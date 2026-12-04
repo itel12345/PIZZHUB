@@ -1,11 +1,10 @@
-// src/components/auth/components/SocialLogin.tsx
-//
-// Divider + Google button placeholder. No real OAuth wiring — the
-// button is purely presentational for now. TODO: wire to real
-// Google OAuth once backend auth exists.
-
 import styles from "./SocialLogin.module.css";
 
+/**
+ * Google sign-in is NOT connected: there is no OAuth backend. The button is
+ * rendered disabled and says so, instead of looking clickable and doing
+ * nothing. The logo keeps Google's own brand colours (a brand mark, not UI).
+ */
 export default function SocialLogin() {
   return (
     <div className={styles.wrapper}>
@@ -15,7 +14,12 @@ export default function SocialLogin() {
         <span className={styles.dividerLine} aria-hidden="true" />
       </div>
 
-      <button type="button" className={styles.googleButton}>
+      <button
+        type="button"
+        className={styles.googleButton}
+        disabled
+        aria-describedby="google-not-connected"
+      >
         <svg viewBox="0 0 24 24" className={styles.googleIcon} aria-hidden="true">
           <path
             fill="#EA4335"
@@ -24,6 +28,9 @@ export default function SocialLogin() {
         </svg>
         Continue with Google
       </button>
+      <p id="google-not-connected" className={styles.note}>
+        Google sign-in isn&apos;t connected yet.
+      </p>
     </div>
   );
 }

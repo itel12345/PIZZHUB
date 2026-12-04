@@ -1,56 +1,47 @@
-// src/components/admin/customers/components/CustomersToolbar.tsx
-//
-// Same plain <form method="get"> pattern as Orders' OrdersToolbar —
-// the list page is a server component reading searchParams, so a
-// native form submit needs no client state to stay in sync with the URL.
-
-import type { AdminCustomerRoleFilter } from "@/lib/customers";
+import Link from "next/link";
 import styles from "./CustomersToolbar.module.css";
 
 interface CustomersToolbarProps {
   query: string;
-  role: AdminCustomerRoleFilter;
+  role: string;
 }
 
-const ROLE_OPTIONS: { value: AdminCustomerRoleFilter; label: string }[] = [
-  { value: "all", label: "All roles" },
-  { value: "user", label: "Customers" },
-  { value: "admin", label: "Admins" },
+const ROLE_OPTIONS: { value: string; label: string }[] = [
+  { value: "all", label: "All Roles" },
+  { value: "user", label: "Customer" },
+  { value: "admin", label: "Admin" },
 ];
 
+function hrefFor(query: string, role: string) {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (role !== "all") params.set("role", role);
+  const qs = params.toString();
+  return qs ? `/admin/customers?${qs}` : "/admin/customers";
+}
+
+/** Search is a GET form; role pills are links that keep the search term. */
 export default function CustomersToolbar({ query, role }: CustomersToolbarProps) {
   return (
-    <form method="get" className={styles.toolbar} role="search" aria-label="Filter customers">
-      <div className={styles.field}>
-        <label htmlFor="q" className={styles.visuallyHidden}>
-          Search by name, email, or user id
-        </label>
-        <input
-          id="q"
-          name="q"
-          type="search"
-          defaultValue={query}
-          placeholder="Search by name, email, or user id…"
-          className={styles.searchInput}
-        />
-      </div>
-
-      <div className={styles.field}>
-        <label htmlFor="role" className={styles.visuallyHidden}>
-          Role
-        </label>
-        <select id="role" name="role" defaultValue={role} className={styles.select}>
-          {ROLE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <button type="submit" className={styles.applyButton}>
-        Apply
-      </button>
-    </form>
+    <div className={styles.wrap}>
+      <form method="get" className={styles.toolbar} role="search" aria-label="Search customers">
+        {role !== "all" && <input type="hidden" name="role" value={role} />}
+        <label htmlFor="q" className={styles.visuallyHidden}>Search by name or email</label>
+        <input id="q" name="q" type="search" defaultValue={query} placeholder="Search by name or email…" className={styles.searchInput} />
+        <button type="submit" className={styles.applyButton}>Search</button>
+      </form>
+      <nav className={styles.pills} aria-label="Filter by role">
+        {ROLE_OPTIONS.map((option) => (
+          <Link
+            key={option.value}
+            href={hrefFor(query, option.value)}
+            className={`${styles.pill} ${role === option.value ? styles.pillActive : ""}`}
+            aria-current={role === option.value ? "true" : undefined}
+          >
+            {option.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }

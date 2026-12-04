@@ -26,6 +26,7 @@ import {
   DeliveryUnavailableError,
   PaymentMethodDisabledError,
 } from "@/lib/orders";
+import { ProductUnavailableError } from "@/lib/catalog";
 
 export async function POST(request: NextRequest) {
   try {
@@ -68,6 +69,13 @@ export async function POST(request: NextRequest) {
     // The request was valid, but the store's current state (closed,
     // delivery off, payment channel off) doesn't allow it right now. The
     // messages are written for customers, so they are returned as-is.
+    if (error instanceof ProductUnavailableError) {
+      return NextResponse.json(
+        { error: error.message, code: error.kind === "sold-out" ? "SOLD_OUT" : "UNAVAILABLE" },
+        { status: 409 }
+      );
+    }
+
     if (
       error instanceof StoreClosedError ||
       error instanceof DeliveryUnavailableError ||

@@ -54,7 +54,7 @@
 
 .barFill {
   height: 100%;
-  background: var(--color-orange);
+  background: var(--color-accent);
   border-radius: 999px;
 }
 

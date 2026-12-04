@@ -9,10 +9,12 @@ interface PaginationProps {
   query: string;
   sort: string;
   category?: string;
+  view?: "active" | "archived";
 }
 
-function buildHref(page: number, query: string, sort: string, category?: string) {
+function buildHref(page: number, query: string, sort: string, category?: string, view?: "active" | "archived") {
   const params = new URLSearchParams();
+  if (view === "archived") params.set("view", "archived");
   if (query) params.set("q", query);
   if (category) params.set("category", category);
   if (sort && sort !== "newest") params.set("sort", sort);
@@ -27,6 +29,7 @@ export default function Pagination({
   query,
   sort,
   category,
+  view = "active",
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -36,7 +39,7 @@ export default function Pagination({
   return (
     <nav aria-label="Product pages" className={styles.nav}>
       {hasPrev ? (
-        <Link href={buildHref(page - 1, query, sort, category)} className={styles.link}>
+        <Link href={buildHref(page - 1, query, sort, category, view)} className={styles.link}>
           ← Previous
         </Link>
       ) : (
@@ -50,7 +53,7 @@ export default function Pagination({
       </span>
 
       {hasNext ? (
-        <Link href={buildHref(page + 1, query, sort, category)} className={styles.link}>
+        <Link href={buildHref(page + 1, query, sort, category, view)} className={styles.link}>
           Next →
         </Link>
       ) : (

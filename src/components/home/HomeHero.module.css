@@ -1,0 +1,34 @@
+.hero { max-width: 1200px; margin: 0 auto; padding: 2.5rem 1rem 1rem; display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: center; overflow-x: clip; }
+.text { display: flex; flex-direction: column; gap: 1.25rem; }
+.headline { font-size: var(--text-5xl); max-width: 14ch; }
+.description { max-width: 32rem; color: var(--color-text-secondary); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+
+/* The plate is a square stage: the slice plus its ingredients. Everything
+   inside is positioned in % of this square, so phone and desktop get the
+   same composition, and margin:auto centres the whole cluster on phones. */
+.plate { position: relative; width: min(86vw, 440px); aspect-ratio: 1; margin: 0 auto; isolation: isolate; }
+.plateImage { position: relative; z-index: 1; display: block; width: 84%; height: 84%; margin: 8% auto 0; object-fit: contain; }
+
+.ingredients { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ingredient { position: absolute; display: block; }
+.ingredientImage { display: block; width: 100%; height: auto; }
+
+/* behind the slice */
+.basil { z-index: 0; width: 30%; left: 2%; top: 3%; transform: rotate(-14deg); }
+.tomatoes { z-index: 0; width: 26%; right: 3%; top: 2%; transform: rotate(10deg); }
+.tomatoSlice { z-index: 0; width: 30%; right: 0; bottom: 8%; transform: rotate(18deg); }
+/* in front of the slice, overlapping its edge */
+.chili { z-index: 2; width: 36%; left: 0; bottom: 14%; transform: rotate(-8deg); }
+.tomatoHalf { z-index: 2; width: 18%; right: 20%; bottom: 0; transform: rotate(-12deg); }
+
+/* Tablet (e.g. iPad Mini, 768px) already gets the two-column hero. */
+@media (min-width: 700px) {
+  .hero { grid-template-columns: 1.1fr 1fr; gap: 2rem; padding: 3rem 1.5rem 1.5rem; }
+  .headline { font-size: clamp(2.5rem, 5.6vw, 4.5rem); }
+  .plate { width: 100%; max-width: 480px; margin: 0 0 0 auto; }
+}
+@media (min-width: 900px) {
+  .hero { gap: 3rem; padding: 4rem 2rem 2rem; }
+  .headline { font-size: clamp(3.25rem, 5vw, 4.5rem); } /* unchanged desktop size */
+}

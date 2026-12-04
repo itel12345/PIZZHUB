@@ -34,7 +34,7 @@
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-orange);
+  color: var(--color-accent);
 }
 
 .title {
@@ -52,30 +52,13 @@
   margin: 0;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1.75rem;
-  padding-bottom: clamp(3rem, 6vw, 5rem);
-}
 
-@media (min-width: 40rem) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
-@media (min-width: 64rem) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 
-@media (min-width: 90rem) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
+
+
+
+
 
 /* --------------------------------------
    Empty state
@@ -117,7 +100,7 @@
   margin-top: 0.5rem;
   padding: 0.85rem 2rem;
   border-radius: 0.6rem;
-  background: var(--color-orange);
+  background: var(--color-accent);
   color: var(--color-text-inverse);
   font-size: var(--text-base, 1rem);
   font-weight: 600;
@@ -138,3 +121,7 @@
     transition: none;
   }
 }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.25rem 0.75rem; padding-top: 3rem; }
+@media (min-width: 700px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4rem 1rem; } }
+@media (min-width: 1024px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4.5rem 1.25rem; } }

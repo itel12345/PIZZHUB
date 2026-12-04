@@ -41,6 +41,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   // server rendering).
   useEffect(() => {
     const stored = getStoredTheme();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only state after mount (same pattern as AuthContext)
     if (stored) setThemeState(stored);
   }, []);
 

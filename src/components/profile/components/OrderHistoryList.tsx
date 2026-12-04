@@ -1,231 +1,206 @@
-// src/components/profile/components/OrderHistoryList.tsx
-//
-// Reuses the full OrderDTO already returned by useOrders() for the
-// "view details" expansion — no second per-order fetch, no separate
-// detail route. Label maps/formatters are duplicated from
-// OrderSuccessPage.tsx rather than imported, matching that file's own
-// stated precedent: two small local Records are simpler than
-// restructuring shared files for this.
-
 "use client";
 
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useOrders, type Order } from "@/components/orders";
+import { useSearchParams } from "next/navigation";
+import { useOrders, useReorder, type Order } from "@/components/orders";
+import { SlideInPanel } from "@/components/shared/SlideInPanel/SlideInPanel";
+import { StatusPill } from "@/components/shared/StatusPill/StatusPill";
+import { formatCedis } from "@/lib/format";
 import styles from "./OrderHistoryList.module.css";
 
-const DELIVERY_METHOD_LABELS: Record<string, string> = {
+type Filter = "all" | Order["status"];
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "All Orders" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "pending", label: "Pending" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const DELIVERY_LABELS: Record<string, string> = {
   standard: "Standard Delivery",
   express: "Express Delivery",
   pickup: "Pickup",
 };
 
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  cod: "Cash on Delivery",
-  momo: "Mobile Money",
-};
-
-const STATUS_LABELS: Record<Order["status"], string> = {
-  confirmed: "Confirmed",
-  pending: "Pending",
-  cancelled: "Cancelled",
-};
-
 function formatPlacedAt(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" });
 }
 
-function formatAddress(order: Order): string {
-  const { street, city, region, postalCode } = order.address;
-  const parts = [street, city, region].filter(Boolean);
-  const line = parts.join(", ");
-  return postalCode ? `${line}, ${postalCode}` : line;
-}
-
-function OrderRow({ order }: { order: Order }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  return (
-    <li className={styles.row}>
-      <button
-        type="button"
-        className={styles.summaryButton}
-        onClick={() => setIsExpanded((value) => !value)}
-        aria-expanded={isExpanded}
-      >
-        <div className={styles.summaryMain}>
-          <span className={styles.orderId}>#{order.id.slice(-8)}</span>
-          <span className={styles.placedAt}>{formatPlacedAt(order.placedAt)}</span>
-        </div>
-
-        <div className={styles.summaryMeta}>
-          <span className={`${styles.statusBadge} ${styles[order.status]}`}>
-            {STATUS_LABELS[order.status]}
-          </span>
-          <span className={styles.itemCount}>
-            {itemCount} {itemCount === 1 ? "item" : "items"}
-          </span>
-          <span className={styles.total}>${order.total.toFixed(2)}</span>
-          <span className={styles.chevron} aria-hidden="true">
-            {isExpanded ? "▲" : "▼"}
-          </span>
-        </div>
-      </button>
-
-      {isExpanded ? (
-        <div className={styles.details}>
-          <div className={styles.detailsGrid}>
-            <div className={styles.detailBlock}>
-              <h3 className={styles.detailHeading}>Items</h3>
-              <ul className={styles.items}>
-                {order.items.map((item) => (
-                  <li key={item.pizzaId} className={styles.item}>
-                    <div className={styles.itemImageWrapper}>
-                      <Image
-                        src={item.image}
-                        alt={item.name}
-                        fill
-                        sizes="48px"
-                        className={styles.itemImage}
-                      />
-                    </div>
-                    <div className={styles.itemInfo}>
-                      <span className={styles.itemName}>{item.name}</span>
-                      <span className={styles.itemMeta}>
-                        Qty {item.quantity} · ${item.price.toFixed(2)} each
-                      </span>
-                    </div>
-                    <span className={styles.itemTotal}>
-                      ${(item.price * item.quantity).toFixed(2)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <dl className={styles.totalsGrid}>
-                <div className={styles.totalRow}>
-                  <dt>Subtotal</dt>
-                  <dd>${order.subtotal.toFixed(2)}</dd>
-                </div>
-                <div className={styles.totalRow}>
-                  <dt>Delivery Fee</dt>
-                  <dd>${order.deliveryFee.toFixed(2)}</dd>
-                </div>
-                <div className={styles.totalRow}>
-                  <dt>Tax</dt>
-                  <dd>${order.tax.toFixed(2)}</dd>
-                </div>
-                <div className={`${styles.totalRow} ${styles.grandTotalRow}`}>
-                  <dt>Total</dt>
-                  <dd>${order.total.toFixed(2)}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className={styles.detailBlock}>
-              <h3 className={styles.detailHeading}>Delivery &amp; payment</h3>
-              <dl className={styles.infoGrid}>
-                <div className={styles.infoRow}>
-                  <dt>Delivery Method</dt>
-                  <dd>
-                    {DELIVERY_METHOD_LABELS[order.deliveryMethod] ?? order.deliveryMethod}
-                  </dd>
-                </div>
-                <div className={styles.infoRow}>
-                  <dt>Payment Method</dt>
-                  <dd>{PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}</dd>
-                </div>
-                <div className={styles.infoRow}>
-                  <dt>Delivery Address</dt>
-                  <dd>{formatAddress(order)}</dd>
-                </div>
-                <div className={styles.infoRow}>
-                  <dt>Delivery Instructions</dt>
-                  <dd>{order.address.deliveryInstructions || "None"}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </li>
-  );
-}
-
-function OrderHistorySkeleton() {
-  return (
-    <ul className={styles.list} aria-hidden="true">
-      {Array.from({ length: 3 }).map((_, index) => (
-        <li key={index} className={`${styles.row} ${styles.skeletonRow}`} />
-      ))}
-    </ul>
-  );
-}
+const shortId = (order: Order) => order.id.slice(-8);
 
 export function OrderHistoryList() {
-  const { orders, isLoading, hasError, page, totalPages, goToPage, retry } = useOrders();
+  const { orders, page, totalPages, isLoading, hasError, goToPage, retry } = useOrders();
+  const { reorder, pendingOrderId, message } = useReorder();
+  const [filter, setFilter] = useState<Filter>("all");
+  // "Track Order" on a notification links here as /profile/orders?order=<id>.
+  // useSearchParams is route-aware, so it is correct during client-side
+  // navigation (window.location is not updated until after the first render).
+  const searchParams = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get("order"));
 
   if (isLoading) {
-    return <OrderHistorySkeleton />;
+    return (
+      <ul className={styles.grid} aria-hidden="true">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <li key={i} className={`${styles.card} ${styles.skeleton}`} />
+        ))}
+      </ul>
+    );
   }
 
   if (hasError) {
     return (
       <div className={styles.empty}>
-        <p>Couldn&apos;t load your orders. This is usually temporary.</p>
-        <button type="button" className={styles.retryButton} onClick={retry}>
-          Try again
-        </button>
+        <p>We couldn&apos;t load your orders. This is usually temporary.</p>
+        <button type="button" className="hp-btn hp-btn-primary" onClick={retry}>Try again</button>
       </div>
     );
   }
 
-  if (orders.length === 0) {
+  if (orders.length === 0 && page === 1) {
     return (
       <div className={styles.empty}>
         <p>You haven&apos;t placed any orders yet.</p>
-        <Link href="/menu" className={styles.menuLink}>
-          Browse the menu
-        </Link>
+        <Link href="/menu" className="hp-btn hp-btn-primary">Browse the menu</Link>
       </div>
     );
   }
 
+  const visible = orders.filter((o) => filter === "all" || o.status === filter);
+  const selected = orders.find((o) => o.id === selectedId) ?? null;
+
   return (
     <>
-      <ul className={styles.list}>
-        {orders.map((order) => (
-          <OrderRow key={order.id} order={order} />
+      <div className={styles.filters} role="tablist" aria-label="Filter orders by status">
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            role="tab"
+            aria-selected={filter === f.value}
+            className={`${styles.filter} ${filter === f.value ? styles.filterActive : ""}`}
+            onClick={() => setFilter(f.value)}
+          >
+            {f.label}
+          </button>
         ))}
-      </ul>
+      </div>
 
-      {totalPages > 1 ? (
-        <div className={styles.pagination}>
-          <button
-            type="button"
-            className={styles.pageButton}
-            disabled={page <= 1}
-            onClick={() => goToPage(page - 1)}
-          >
-            ← Previous
-          </button>
-          <span className={styles.pageStatus}>
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            className={styles.pageButton}
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            Next →
-          </button>
+      {message && <p role="alert" className={styles.notice}>{message}</p>}
+
+      <div className={`${styles.layout} ${selected ? styles.layoutWithPanel : ""}`}>
+        <div>
+          {visible.length === 0 ? (
+            <p className={styles.noMatch}>No {filter === "all" ? "" : filter} orders on this page.</p>
+          ) : (
+            <ul className={styles.grid}>
+              {visible.map((order) => (
+                <li key={order.id} className={`${styles.card} ${order.id === selectedId ? styles.cardSelected : ""}`}>
+                  <button
+                    type="button"
+                    className={styles.cardMain}
+                    onClick={() => setSelectedId(order.id)}
+                    aria-pressed={order.id === selectedId}
+                  >
+                    <span className={styles.thumb}>
+                      {order.items[0] && (
+                        <Image src={order.items[0].image} alt="" fill sizes="64px" className={styles.thumbImage} />
+                      )}
+                    </span>
+                    <span className={styles.cardText}>
+                      <span className={styles.orderId}>#{shortId(order)}</span>
+                      <span className={styles.placedAt}>{formatPlacedAt(order.placedAt)}</span>
+                      <StatusPill status={order.status} />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.reorderMini}
+                    onClick={() => reorder(order)}
+                    disabled={pendingOrderId !== null}
+                    aria-label={`Reorder ${shortId(order)}`}
+                  >
+                    {pendingOrderId === order.id ? "Adding…" : "Reorder"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {totalPages > 1 && (
+            <nav className={styles.pagination} aria-label="Order pages">
+              <button type="button" className="hp-btn hp-btn-outline" onClick={() => goToPage(page - 1)} disabled={page <= 1}>Previous</button>
+              <span className={styles.pageInfo}>Page {page} of {totalPages}</span>
+              <button type="button" className="hp-btn hp-btn-outline" onClick={() => goToPage(page + 1)} disabled={page >= totalPages}>Next</button>
+            </nav>
+          )}
         </div>
-      ) : null}
+
+        {selected && (
+          <SlideInPanel title="Order Details & Receipt" onClose={() => setSelectedId(null)}>
+            <div className={styles.receiptHead}>
+              <div>
+                <p className={styles.receiptLabel}>Selected Order</p>
+                <p className={styles.receiptId}>#{shortId(selected)}</p>
+                <p className={styles.receiptDate}>{formatPlacedAt(selected.placedAt)}</p>
+              </div>
+              <StatusPill status={selected.status} />
+            </div>
+
+            <ul className={styles.receiptItems}>
+              {selected.items.map((item) => (
+                <li key={item.pizzaId} className={styles.receiptItem}>
+                  <span className={styles.receiptThumb}>
+                    <Image src={item.image} alt="" fill sizes="48px" className={styles.thumbImage} />
+                  </span>
+                  <span className={styles.receiptName}>{item.name}</span>
+                  <span className={styles.receiptQty}>{item.quantity}×</span>
+                  <span className={styles.receiptLine}>{formatCedis(item.price * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className={styles.block}>
+              <h3 className={styles.blockHeading}>Delivery Address</h3>
+              <p className={styles.blockText}>
+                {[selected.address.street, selected.address.city, selected.address.region].filter(Boolean).join(", ")}
+              </p>
+              <p className={styles.blockMuted}>{DELIVERY_LABELS[selected.deliveryMethod] ?? selected.deliveryMethod}</p>
+            </div>
+
+            <dl className={styles.totals}>
+              <div className={styles.totalRow}><dt>Subtotal</dt><dd>{formatCedis(selected.subtotal)}</dd></div>
+              <div className={styles.totalRow}><dt>Delivery Fee</dt><dd>{formatCedis(selected.deliveryFee)}</dd></div>
+              {selected.tax > 0 && <div className={styles.totalRow}><dt>Tax</dt><dd>{formatCedis(selected.tax)}</dd></div>}
+              <div className={styles.totalRow}>
+                <dt>Payment</dt>
+                <dd>
+                  {selected.paymentMethod === "cod" ? (
+                    "Cash on Delivery"
+                  ) : (
+                    <span className={styles.paystackMark}>Paystack</span>
+                  )}
+                </dd>
+              </div>
+              <div className={`${styles.totalRow} ${styles.grand}`}><dt>Total</dt><dd>{formatCedis(selected.total)}</dd></div>
+            </dl>
+
+            <button
+              type="button"
+              className="hp-btn hp-btn-primary"
+              onClick={() => reorder(selected)}
+              disabled={pendingOrderId !== null}
+            >
+              {pendingOrderId === selected.id ? "Adding to cart…" : "1-Click Reorder"}
+            </button>
+          </SlideInPanel>
+        )}
+      </div>
     </>
   );
 }

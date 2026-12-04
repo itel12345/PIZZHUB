@@ -15,7 +15,7 @@ interface EditProductPageProps {
 // the fetch in cache() means the second call within the same render
 // reuses the first call's result instead of re-querying.
 const getPizza = cache(async (dbId: number) => {
-  return prisma.pizza.findUnique({ where: { id: dbId } });
+  return prisma.pizza.findFirst({ where: { id: dbId, isArchived: false } });
 });
 
 export async function generateMetadata({

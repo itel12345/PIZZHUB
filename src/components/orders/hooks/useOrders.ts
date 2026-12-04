@@ -6,7 +6,9 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/hooks/useAuth";
+import { privateKey, useCachedResource } from "@/lib/client-cache";
 import { getStoredAuthToken } from "@/components/auth";
 import type { Order } from "./useOrder";
 
@@ -26,64 +28,33 @@ interface UseOrdersResult {
 }
 
 export function useOrders(): UseOrdersResult {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
+  const { user } = useAuth();
 
-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+  // Per-user, per-page cache entry: a revisit renders the last list
+  // immediately and refreshes it in the background; the skeleton is for the
+  // first load only.
+  const key = user ? privateKey(user.id, `orders:page:${page}:${PAGE_SIZE}`) : null;
+  const { data, error, isLoading, refresh } = useCachedResource<{ orders: Order[]; total: number }>(
+    key,
+    async () => {
+      const token = getStoredAuthToken();
+      const response = await fetch(`/api/orders?page=${page}&pageSize=${PAGE_SIZE}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error(`orders ${response.status}`);
+      return (await response.json()) as { orders: Order[]; total: number };
+    }
+  );
 
+  const retry = useCallback(() => void refresh(), [refresh]);
   const goToPage = useCallback((nextPage: number) => {
     setPage(nextPage < 1 ? 1 : nextPage);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const token = getStoredAuthToken();
-
-    async function fetchOrders() {
-      setIsLoading(true);
-      setHasError(false);
-
-      try {
-        const response = await fetch(`/api/orders?page=${page}&pageSize=${PAGE_SIZE}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-
-        if (cancelled) return;
-
-        if (!response.ok) {
-          setHasError(true);
-          setOrders([]);
-          setTotal(0);
-          return;
-        }
-
-        const data = (await response.json()) as { orders: Order[]; total: number };
-        if (cancelled) return;
-
-        setOrders(data.orders);
-        setTotal(data.total);
-      } catch {
-        if (!cancelled) {
-          setHasError(true);
-          setOrders([]);
-          setTotal(0);
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    }
-
-    void fetchOrders();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [page, retryKey]);
-
+  const orders = useMemo(() => data?.orders ?? [], [data]);
+  const total = data?.total ?? 0;
+  const hasError = data === undefined && error !== null;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return { orders, total, page, totalPages, isLoading, hasError, goToPage, retry };

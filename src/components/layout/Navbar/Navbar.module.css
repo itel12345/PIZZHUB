@@ -1,294 +1,122 @@
-/* ============================================
-   Navbar — Responsive Layout
-   Premium glassmorphic navigation bar.
-   Desktop: inline nav + auth buttons.
-   Tablet: reduced spacing.
-   Mobile: hamburger trigger + collapsible panel.
-============================================ */
-
+/* Solid, flat header: no blur, no translucency (cheap to composite on phones). */
 .navbar {
-  width: 100%;
-  padding: 1.5rem 2rem;
-
-  animation: navbarFadeIn 0.5s ease-out both;
-    
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
 }
 
-/* --------------------------------------
-   Inner Bar
-   The visible glass "pill" containing all
-   navbar content. Constrained to a max
-   width and centered, floating within the
-   full-width outer .navbar wrapper.
--------------------------------------- */
 .inner {
   max-width: 1200px;
   margin: 0 auto;
-
+  min-height: 68px;
+  padding: 0 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2rem;
-
-  padding: 0.75rem 1.5rem;
-  border-radius: 9999px;
-
-  background: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
-}
-
-/* --------------------------------------
-   Logo
--------------------------------------- */
-.logo {
-  font-size: var(--text-lg);
-  font-weight: var(--font-bold);
-  color: var(--color-text);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-.logoAccent {
-  color: var(--color-orange);
-}
-
-/* --------------------------------------
-   Primary Links
-   Base row styling for NavbarLinks.
-   The 1024px/mobile media queries further
-   down already referenced `.links` before
-   this component existed — this is what
-   they were written for.
--------------------------------------- */
-.links {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-}
-
-.link {
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-  transition: color 0.2s ease;
-}
-
-.link:hover,
-.link[aria-current="page"] {
-  color: var(--color-text);
-}
-
-/* --------------------------------------
-   Actions (CTA + mobile trigger)
--------------------------------------- */
-.actions {
-  display: flex;
-  align-items: center;
   gap: 1rem;
 }
 
-/* --------------------------------------
-   Auth Group
-   Groups "Log In" and "Order Now" tightly
-   together so they read as a related pair
-   rather than two independent nav items.
--------------------------------------- */
-.authGroup {
+.logo {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: var(--font-bold);
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  line-height: 1;
+  white-space: nowrap;
+}
+.logoAccent { color: var(--color-accent); }
+
+/* Centered page links, desktop only */
+.desktopLinks {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  flex: 1;
+}
+.navLink {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text);
+  padding: 0.5rem 0;
+  transition: color 0.15s ease;
+}
+.navLink:hover { color: var(--color-text-secondary); }
+.navLinkActive,
+.navLinkActive:hover { color: var(--color-accent); font-weight: var(--font-semibold); }
+
+.actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.25rem;
 }
 
-/* --------------------------------------
-   Nav Button Base
-   Shared box-model for Login and Order,
-   matching the same base+modifier pattern
-   used by Hero's .button/.buttonPrimary/
-   .buttonSecondary. Font-weight matches
-   Hero's buttons for typography consistency
-   across the design system.
--------------------------------------- */
+/* Log in / Sign up / avatar: desktop only (phones use the drawer) */
+.authGroup {
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+  /* Fixed width = Log In + Sign Up. Loading, signed-in (avatar) and
+     signed-out all occupy this same box, so nothing around it moves. */
+  width: 12.5rem;
+  min-height: 40px;
+}
+.authPlaceholder { display: inline-flex; align-items: center; gap: 0.5rem; }
+.authPlaceholderPill { display: block; height: 40px; border-radius: var(--radius-pill); background: var(--color-elevated); opacity: 0.55; }
+.authPlaceholderPill:first-child { width: 5.5rem; }
+.authPlaceholderPill:last-child { width: 6rem; }
+
+/* Always reserved: the heart appears for signed-in users without moving the cart. */
+.favoritesSlot { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; }
+
 .navButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  white-space: nowrap;
-
-  padding: 0.6rem 1.4rem;
-  border-radius: 9999px;
-
+  min-height: 40px;
+  padding: 0.5rem 1.4rem;
+  border-radius: var(--radius-pill);
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
-
-  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
-}
-
-/* --------------------------------------
-   Log In (secondary action)
-   Quiet glass button — same surface
-   language as the outer navbar pill, but
-   deliberately subordinate to the CTA.
--------------------------------------- */
-.loginButton {
-  color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-glass-border);
-}
-
-.loginButton:hover {
-  background: var(--color-glass);
-  border-color: var(--color-text-secondary);
-}
-
-.SignupButton {
-  color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-glass-border);
-}
-
-.SignupButton:hover {
-  background: var(--color-glass);
-  border-color: var(--color-text-secondary);
-}
-
-.cta {
-  color: var(--color-text-inverse);
-  background: var(--color-orange);
+  line-height: 1;
+  white-space: nowrap;
   border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.loginButton { color: var(--color-text); border-color: var(--color-border); }
+.loginButton:hover { background: var(--color-elevated); }
+.SignupButton { background: var(--color-accent); color: var(--color-on-accent); }
+.SignupButton:hover { background: var(--color-accent-hover); }
 
-.cta:hover {
-  opacity: 0.9;
-}
-
-/* --------------------------------------
-   Mobile Trigger
-   Hidden by default; shown only at the
-   mobile breakpoint (see media query below).
-   Phase 4: also holds Favorites + Cart
-   (logged in only) before the hamburger —
-   equal spacing between all three.
--------------------------------------- */
-.mobileOnly {
-  display: none;
-  align-items: center;
-  gap: 0.5rem;
-}
+.mobileOnly { display: flex; align-items: center; }
 
 .menuButton {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  gap: 4px;
-
-  width: 2.25rem;
-  height: 2.25rem;
-
-  background: transparent;
-  border: none;
-  cursor: pointer;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
 }
-
+.menuButton:hover { background: var(--color-elevated); }
 .menuIconBar {
   display: block;
-  width: 1.25rem;
+  width: 20px;
   height: 2px;
   border-radius: 2px;
   background: var(--color-text);
 }
 
-/* --------------------------------------
-   Mobile Panel — REMOVED (Phase 4)
-   The dropdown panel that used to live here (max-height/opacity
-   collapsible box) has been replaced by a left-side sliding drawer.
-   See src/components/layout/NavActions/MobileDrawer/MobileDrawer.module.css
-   for the overlay + panel styling now used instead.
--------------------------------------- */
-
-/* ============================================
-   Responsive Breakpoints
-============================================ */
-
-/* --------------------------------------
-   Tablet
-   Reduced spacing; nav and buttons stay
-   inline, just with tighter gaps.
--------------------------------------- */
-@media (max-width: 1024px) {
-  .navbar {
-    padding: 1.25rem 1.5rem;
-  }
-
-  .inner {
-    padding: 0.625rem 1.25rem;
-    gap: 1.25rem;
-  }
-
-  .links {
-    gap: 1.75rem;
-  }
-
-  .authGroup {
-    gap: 0.5rem;
-  }
-}
-
-/* --------------------------------------
-   Mobile
-   Desktop nav and auth buttons hidden;
-   hamburger trigger shown instead.
--------------------------------------- */
-@media (max-width: 640px) {
-  .navbar {
-    padding: 1rem;
-  }
-
-  .inner {
-    padding: 0.625rem 1rem;
-  }
-
-  .desktopLinks {
-    display: none;
-  }
-
-  .authGroup {
-    display: none;
-  }
-
-  .mobileOnly {
-    display: flex;
-  }
-}
-
-/* ============================================
-   Animations
-============================================ */
-
-@keyframes navbarFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* --------------------------------------
-   Reduced Motion
-   Disables the entrance animation for
-   users who've requested reduced motion.
-   The mobile panel's open/close transition
-   is left intact — it's functional state
-   feedback, not decorative motion.
--------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .navbar {
-    animation: none !important;
-    opacity: 1 !important;
-  }
+@media (min-width: 900px) {
+  .inner { padding: 0 2rem; min-height: 76px; }
+  .desktopLinks { display: flex; }
+  .authGroup { display: flex; }
+  .mobileOnly { display: none; }
 }

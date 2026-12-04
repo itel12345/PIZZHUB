@@ -3,6 +3,7 @@
 import type { PaymentMethodStat } from "@/lib/analytics";
 import type { PaymentMethod } from "@/generated/prisma/client";
 import styles from "./PaymentMethodBreakdown.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface PaymentMethodBreakdownProps {
   breakdown: PaymentMethodStat[];
@@ -10,8 +11,8 @@ interface PaymentMethodBreakdownProps {
 
 const LABELS: Record<PaymentMethod, string> = {
   COD: "Cash on Delivery",
-  MOBILE_MONEY: "Mobile Money",
-  CARD: "Card",
+  MOBILE_MONEY: "Online (Paystack)",
+  CARD: "Online card (Paystack)",
 };
 
 export default function PaymentMethodBreakdown({ breakdown }: PaymentMethodBreakdownProps) {
@@ -34,8 +35,7 @@ export default function PaymentMethodBreakdown({ breakdown }: PaymentMethodBreak
                 <div className={styles.rowHeader}>
                   <span className={styles.methodLabel}>{LABELS[item.method]}</span>
                   <span className={styles.methodValue}>
-                    {item.orderCount} {item.orderCount === 1 ? "order" : "orders"} · GHS{" "}
-                    {item.revenue.toFixed(2)}
+                    {item.orderCount} {item.orderCount === 1 ? "order" : "orders"} · {formatCedis(item.revenue)}
                   </span>
                 </div>
                 <div className={styles.barTrack}>

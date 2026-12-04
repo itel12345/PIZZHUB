@@ -1,185 +1,22 @@
-.page {
-  /* Intentionally no background — .glow-container shows through,
-     consistent with every other page. */
-  min-height: 100vh;
-  padding: clamp(2rem, 5vw, 4rem) 1.5rem clamp(4rem, 8vw, 6rem);
-}
-
-.container {
-  max-width: 72rem;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2.5rem;
-}
-
-.heading {
-  font-size: var(--text-4xl);
-  font-weight: 700;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 1fr 22rem;
-  gap: 2rem;
-  align-items: start;
-}
-
-.formColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.reviewColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  /* Explicit containing-block anchor for the sticky OrderReview panel
-     inside it — ensures the sticky element's "stop" boundary is always
-     computed against this column, never leaks past it, and never
-     stretches to swallow extra grid row height. */
-  position: relative;
-  align-self: start;
-}
-
-.placeOrderButton {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  padding: 1.1rem 1.5rem;
-  border: none;
-  border-radius: 999px;
-  background: var(--color-orange);
-  color: var(--color-text-inverse);
-  font-size: var(--text-base);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  overflow: hidden;
-  transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
-}
-
-.placeOrderButton:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(255, 122, 0, 0.4);
-}
-
-.placeOrderButton:focus-visible {
-  outline: 2px solid var(--color-orange);
-  outline-offset: 3px;
-}
-
-.placeOrderButton:active {
-  transform: translateY(0);
-}
-
-.placeOrderButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.placeOrderButton:disabled {
-  opacity: 0.85;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-/* Label and loading state occupy the same box (grid-stacked) so the
-   crossfade between them doesn't shift the button's height/width at
-   all — a size jump on submit would read as janky, not premium. */
-.buttonLabel,
-.buttonLoading {
-  grid-area: 1 / 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  transition: opacity 200ms ease, transform 200ms ease;
-}
-
-.buttonLabel {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.buttonLabelHidden {
-  opacity: 0;
-  transform: translateY(-6px);
-  pointer-events: none;
-}
-
-.buttonLoading {
-  opacity: 0;
-  transform: translateY(6px);
-  animation: fadeInLoading 220ms ease 40ms forwards;
-}
-
-@keyframes fadeInLoading {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.spinner {
-  width: 1.1rem;
-  height: 1.1rem;
-  flex-shrink: 0;
-  animation: spin 0.8s linear infinite;
-}
-
-.spinnerTrack {
-  stroke: currentColor;
-  opacity: 0.3;
-}
-
-.spinnerHead {
-  stroke: currentColor;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 1.6s;
-  }
-  .buttonLoading {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.submitError {
-  font-size: var(--text-sm);
-  color: #ff7a7a;
-  margin: 0 0 0.75rem;
-  text-align: center;
-}
-
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .placeOrderButton {
-    transition: none;
-  }
-
-  .placeOrderButton:hover {
-    transform: none;
-  }
+.page { padding: 2rem 0 1rem; }
+.container { max-width: 1100px; margin: 0 auto; padding: 0 1rem; }
+.heading { font-size: var(--text-4xl); text-align: center; margin-bottom: 2rem; }
+.layout { display: grid; grid-template-columns: 1fr; gap: 1.25rem; align-items: start; }
+.formColumn { display: flex; flex-direction: column; gap: 1.25rem; }
+.reviewColumn { display: flex; flex-direction: column; gap: 1rem; }
+.submitError { padding: 0.8rem 1rem; border-radius: 12px; background: var(--status-bad-bg); border: 1px solid var(--status-bad-border); color: var(--status-bad-text); font-size: var(--text-sm); }
+.placeOrderButton { position: relative; width: 100%; min-height: 50px; padding: 0.75rem 1.5rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); font-weight: var(--font-semibold); transition: background-color 0.15s ease; }
+.placeOrderButton:hover:not(:disabled) { background: var(--color-accent-hover); }
+.placeOrderButton:disabled { opacity: 0.7; cursor: not-allowed; }
+.buttonLabel { display: inline-flex; align-items: center; justify-content: center; }
+.buttonLabelHidden { visibility: hidden; }
+.buttonLoading { position: absolute; inset: 0; display: grid; place-items: center; }
+.spinner { width: 22px; height: 22px; animation: spin 0.8s linear infinite; }
+.spinnerTrack { opacity: 0.25; }
+.spinnerHead { opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (min-width: 900px) {
+  .container { padding: 0 2rem; }
+  .layout { grid-template-columns: 1fr 380px; gap: 2rem; }
+  .reviewColumn { position: sticky; top: 96px; }
 }

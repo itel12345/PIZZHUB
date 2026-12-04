@@ -4,6 +4,7 @@ import MenuHero from "./MenuHero/MenuHero";
 import SearchBar from "./SearchBar/SearchBar";
 import CategoryFilters from "./CategoryFilters/CategoryFilters";
 import FilterSortRow from "./FilterSortRow/FilterSortRow";
+import PizzaGridSkeleton from "./PizzaGrid/PizzaGridSkeleton";
 import PizzaGrid from "./PizzaGrid/PizzaGrid";
 import LoadMore from "./LoadMore/LoadMore";
 import { useMenuFilters } from "./hooks/useMenuFilters";
@@ -12,6 +13,8 @@ import styles from "./MenuPage.module.css";
 export default function MenuPage() {
   const {
     loading,
+    loadError,
+    retry,
     search,
     category,
     sort,
@@ -49,15 +52,13 @@ export default function MenuPage() {
         />
 
         {loading ? (
-          <div
-            style={{
-              padding: "5rem 0",
-              textAlign: "center",
-              fontSize: "1.05rem",
-              opacity: 0.7,
-            }}
-          >
-            Loading pizzas...
+          <PizzaGridSkeleton />
+        ) : loadError ? (
+          <div role="alert" className={styles.loadError}>
+            <p>We couldn&apos;t load the menu right now.</p>
+            <button type="button" onClick={() => void retry()} className={styles.retryButton}>
+              Try again
+            </button>
           </div>
         ) : (
           <>

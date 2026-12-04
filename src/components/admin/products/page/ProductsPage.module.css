@@ -1,53 +1,15 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
+.page { display: flex; flex-direction: column; gap: 1.25rem; max-width: 1200px; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.title { font-size: var(--text-3xl); }
+.subtitle { margin-top: 0.3rem; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.addButton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0.65rem 1.5rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); font-weight: var(--font-semibold); }
+.addButton:hover { background: var(--color-accent-hover); }
+.stats { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.stat { padding: 0.45rem 1rem; border-radius: var(--radius-pill); border: 1px solid var(--color-border); background: var(--color-surface); font-size: var(--text-sm); color: var(--color-text-secondary); }
+.stat strong { color: var(--color-text); font-weight: var(--font-semibold); }
 
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.title {
-  font-size: var(--text-xl);
-  font-weight: var(--font-semibold);
-  color: var(--color-text);
-}
-
-.subtitle {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  margin-top: 0.25rem;
-}
-
-.addButton {
-  display: inline-block;
-  background: var(--color-orange);
-  color: var(--color-background);
-  font-weight: var(--font-semibold);
-  font-size: var(--text-sm);
-  padding: 0.6rem 1.25rem;
-  border-radius: 0.5rem;
-  white-space: nowrap;
-  transition: opacity 0.15s ease;
-}
-
-.addButton:hover {
-  opacity: 0.9;
-}
-
-@media (max-width: 480px) {
-  .header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .addButton {
-    text-align: center;
-    padding: 0.75rem 1.25rem;
-  }
-}
+.viewTabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.viewTab { display: inline-flex; align-items: center; min-height: 40px; padding: 0.4rem 1.1rem; border-radius: var(--radius-pill); border: 1px solid var(--color-border); font-size: var(--text-sm); font-weight: var(--font-medium); color: var(--color-text); }
+.viewTab:hover { background: var(--color-elevated); }
+.viewTabActive, .viewTabActive:hover { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.archivedNote { margin-bottom: 1rem; font-size: var(--text-sm); color: var(--color-text-secondary); }

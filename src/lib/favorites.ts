@@ -15,7 +15,7 @@ import { prisma } from "./prisma";
  * directly, no DTO mapping layer needed for something this simple. */
 export async function getFavoritePizzaIds(userId: string): Promise<string[]> {
   const favorites = await prisma.favorite.findMany({
-    where: { userId },
+    where: { userId, pizza: { isArchived: false } },
     select: { pizzaId: true },
   });
   return favorites.map((favorite) => String(favorite.pizzaId));
@@ -65,7 +65,7 @@ export async function mergeGuestFavorites(
     const validPizzaIds = new Set(
       (
         await prisma.pizza.findMany({
-          where: { id: { in: guestPizzaIds } },
+          where: { id: { in: guestPizzaIds }, isArchived: false },
           select: { id: true },
         })
       ).map((pizza) => pizza.id)

@@ -1,40 +1,13 @@
-/* src/components/menu/MenuPage.module.css */
-
-.page {
-  /* No background here on purpose — body already carries
-     --color-background, and painting an opaque one on this wrapper
-     would sit on top of the fixed .glow-container from globals.css
-     and block the ambient orange glow that shows through on every
-     other section (Hero, Story Experience, Footer). */
-  min-height: 100vh;
-  
+.page { padding: 2rem 0 1rem; }
+.container { max-width: 1200px; margin: 0 auto; padding: 0 1rem; }
+.controls { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.25rem; }
+@media (min-width: 900px) {
+  .page { padding-top: 3rem; }
+  .container { padding: 0 2rem; }
+  .controls { flex-direction: row; align-items: center; gap: 1rem; }
 }
+.loading { padding: 5rem 0; text-align: center; color: var(--color-text-secondary); }
 
-.container {
-  width: 100%;
-  max-width: 84rem;
-  margin-inline: auto;
-  padding-inline: 1.25rem;
-}
-
-@media (min-width: 48rem) {
-  .container {
-    padding-inline: 2.5rem;
-  }
-}
-
-.controls {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding-bottom: 1.5rem;
-}
-
-@media (min-width: 48rem) {
-  .controls {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-  }
-}
+.loadError { display: grid; justify-items: center; gap: 1rem; padding: 3rem 1rem; text-align: center; color: var(--color-text-secondary); }
+.retryButton { min-height: 44px; padding: 0.6rem 1.5rem; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--font-semibold); }
+.retryButton:hover { background: var(--color-accent-hover); }

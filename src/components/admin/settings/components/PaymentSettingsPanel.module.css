@@ -1,6 +1,6 @@
 .panel {
   border: 1px solid var(--color-glass-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   padding: 1.25rem;
   display: flex;
@@ -39,27 +39,27 @@
 }
 
 .warningMessage {
-  color: #fbbf24;
+  color: var(--status-warn-text);
   font-size: var(--text-sm);
 }
 
 .errorMessage {
-  color: #f87171;
+  color: var(--status-bad-text);
   font-size: var(--text-sm);
 }
 
 .successMessage {
-  color: #4ade80;
+  color: var(--status-ok-text);
   font-size: var(--text-sm);
 }
 
 .saveButton {
   align-self: flex-start;
-  background: var(--color-orange);
-  color: #111;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: var(--font-semibold);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-pill);
   padding: 0.6rem 1.25rem;
   font-size: var(--text-sm);
   cursor: pointer;

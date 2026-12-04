@@ -62,6 +62,7 @@ export default function ProductFormPage({ mode, pizza }: ProductFormPageProps) {
         rating: pizza.rating,
         ingredients: pizza.ingredients,
         isPremium: pizza.isPremium ?? false,
+        isAvailable: pizza.isAvailable,
       }
     : undefined;
 

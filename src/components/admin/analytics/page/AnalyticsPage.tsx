@@ -6,6 +6,7 @@ import RevenueChart from "../components/RevenueChart";
 import TopPizzasTable from "../components/TopPizzasTable";
 import PaymentMethodBreakdown from "../components/PaymentMethodBreakdown";
 import styles from "./AnalyticsPage.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface AnalyticsPageProps {
   data: AdminAnalyticsData;
@@ -38,7 +39,7 @@ export default function AnalyticsPage({ data }: AnalyticsPageProps) {
       <div className={styles.statGrid}>
         <StatCard
           label="Confirmed revenue"
-          value={`GHS ${confirmedRevenue.toFixed(2)}`}
+          value={formatCedis(confirmedRevenue)}
           accent
         />
         <StatCard label="Total orders" value={String(totalOrders)} />

@@ -20,7 +20,6 @@
   isolation: isolate; /* new stacking context, keeps z-index scoped */
   overflow: hidden;
 
-  background: var(--color-background-dark);
   min-height: 1900px;
 
   padding: 8rem 0;

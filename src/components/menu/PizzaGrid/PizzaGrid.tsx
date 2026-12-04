@@ -25,7 +25,7 @@ export default function PizzaGrid({ pizzas }: PizzaGridProps) {
   return (
     <div className={styles.grid}>
       {pizzas.map((pizza, index) => (
-        <PizzaCard key={pizza.id} pizza={pizza} index={index} />
+        <PizzaCard key={pizza.id} pizza={pizza} priority={index < 2} />
       ))}
     </div>
   );

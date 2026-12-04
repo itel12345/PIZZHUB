@@ -23,7 +23,7 @@
 
 .retryButton {
   margin-top: 0.25rem;
-  background: var(--color-orange);
+  background: var(--color-accent);
   color: var(--color-background);
   font-weight: var(--font-semibold);
   font-size: var(--text-sm);

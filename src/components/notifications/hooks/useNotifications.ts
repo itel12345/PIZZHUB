@@ -4,7 +4,9 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/hooks/useAuth";
+import { privateKey, resourceCache, useCachedResource } from "@/lib/client-cache";
 import { getStoredAuthToken } from "@/components/auth";
 import type { NotificationDTO } from "@/lib/notifications";
 
@@ -36,127 +38,85 @@ interface UseNotificationsResult {
   clearAll: () => Promise<void>;
 }
 
-export function useNotifications(): UseNotificationsResult {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [total, setTotal] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
+interface NotificationsPageData {
+  notifications: Notification[];
+  total: number;
+  unreadCount: number;
+}
 
-  const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+export function useNotifications(): UseNotificationsResult {
+  const [page, setPage] = useState(1);
+  const { user } = useAuth();
+
+  const key = user ? privateKey(user.id, `notifications:page:${page}:${PAGE_SIZE}`) : null;
+  const { data, error, isLoading, refresh } = useCachedResource<NotificationsPageData>(key, async () => {
+    const response = await fetch(`/api/notifications?page=${page}&pageSize=${PAGE_SIZE}`, {
+      headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error(`notifications ${response.status}`);
+    return (await response.json()) as NotificationsPageData;
+  });
+
+  const retry = useCallback(() => void refresh(), [refresh]);
   const goToPage = useCallback((nextPage: number) => {
     setPage(nextPage < 1 ? 1 : nextPage);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const notifications = useMemo(() => data?.notifications ?? [], [data]);
+  const total = data?.total ?? 0;
+  const unreadCount = data?.unreadCount ?? 0;
+  const hasError = data === undefined && error !== null;
 
-    async function fetchNotifications() {
-      setIsLoading(true);
-      setHasError(false);
+  // Mutations patch the cached page, so every consumer updates together.
+  const patch = useCallback(
+    (update: (current: NotificationsPageData) => NotificationsPageData) => {
+      if (!key) return;
+      const current = resourceCache.get<NotificationsPageData>(key)?.data;
+      if (current) resourceCache.setData(key, update(current));
+    },
+    [key]
+  );
 
-      try {
-        const response = await fetch(
-          `/api/notifications?page=${page}&pageSize=${PAGE_SIZE}`,
-          { headers: authHeaders() }
-        );
-
-        if (cancelled) return;
-
-        if (!response.ok) {
-          setHasError(true);
-          setNotifications([]);
-          setTotal(0);
-          setUnreadCount(0);
-          return;
-        }
-
-        const data = (await response.json()) as {
-          notifications: Notification[];
-          total: number;
-          unreadCount: number;
-        };
-
-        if (cancelled) return;
-
-        setNotifications(data.notifications);
-        setTotal(data.total);
-        setUnreadCount(data.unreadCount);
-      } catch {
-        if (!cancelled) {
-          setHasError(true);
-          setNotifications([]);
-          setTotal(0);
-          setUnreadCount(0);
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    }
-
-    void fetchNotifications();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [page, retryKey]);
-
-  const markAsRead = useCallback(async (id: string) => {
-    const response = await fetch(`/api/notifications/${id}`, {
-      method: "PATCH",
-      headers: authHeaders(),
-    });
-    if (!response.ok) return;
-
-    setNotifications((current) =>
-      current.map((notification) =>
-        notification.id === id ? { ...notification, isRead: true } : notification
-      )
-    );
-    setUnreadCount((count) => Math.max(0, count - 1));
-  }, []);
+  const markAsRead = useCallback(
+    async (id: string) => {
+      const response = await fetch(`/api/notifications/${id}`, { method: "PATCH", headers: authHeaders() });
+      if (!response.ok) return;
+      patch((c) => ({
+        ...c,
+        notifications: c.notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+        unreadCount: Math.max(0, c.unreadCount - (c.notifications.find((n) => n.id === id && !n.isRead) ? 1 : 0)),
+      }));
+    },
+    [patch]
+  );
 
   const markAllAsRead = useCallback(async () => {
-    const response = await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: authHeaders(),
-    });
+    const response = await fetch("/api/notifications", { method: "PATCH", headers: authHeaders() });
     if (!response.ok) return;
+    patch((c) => ({ ...c, notifications: c.notifications.map((n) => ({ ...n, isRead: true })), unreadCount: 0 }));
+  }, [patch]);
 
-    setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
-    setUnreadCount(0);
-  }, []);
-
-  const deleteNotification = useCallback(async (id: string) => {
-    const response = await fetch(`/api/notifications/${id}`, {
-      method: "DELETE",
-      headers: authHeaders(),
-    });
-    if (!response.ok) return;
-
-    setNotifications((current) => {
-      const target = current.find((notification) => notification.id === id);
-      if (target && !target.isRead) {
-        setUnreadCount((count) => Math.max(0, count - 1));
-      }
-      return current.filter((notification) => notification.id !== id);
-    });
-    setTotal((count) => Math.max(0, count - 1));
-  }, []);
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      const response = await fetch(`/api/notifications/${id}`, { method: "DELETE", headers: authHeaders() });
+      if (!response.ok) return;
+      patch((c) => {
+        const target = c.notifications.find((n) => n.id === id);
+        return {
+          notifications: c.notifications.filter((n) => n.id !== id),
+          total: Math.max(0, c.total - 1),
+          unreadCount: Math.max(0, c.unreadCount - (target && !target.isRead ? 1 : 0)),
+        };
+      });
+    },
+    [patch]
+  );
 
   const clearAll = useCallback(async () => {
-    const response = await fetch("/api/notifications", {
-      method: "DELETE",
-      headers: authHeaders(),
-    });
+    const response = await fetch("/api/notifications", { method: "DELETE", headers: authHeaders() });
     if (!response.ok) return;
-
-    setNotifications([]);
-    setTotal(0);
-    setUnreadCount(0);
-  }, []);
+    patch(() => ({ notifications: [], total: 0, unreadCount: 0 }));
+  }, [patch]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

@@ -13,6 +13,9 @@ import type { Prisma } from "@/generated/prisma/client";
 
 const cartWithItems = {
   items: {
+    // Archived pizzas never show up in a cart (archiving also deletes
+    // their cart rows; this is the belt to that pair of braces).
+    where: { pizza: { isArchived: false } },
     include: { pizza: true },
     orderBy: { createdAt: "asc" as const },
   },
@@ -28,6 +31,8 @@ export interface CartItemDTO {
   price: number;
   quantity: number;
   lineTotal: number;
+  /** false = sold out; checkout will refuse the cart until it is removed. */
+  isAvailable: boolean;
 }
 
 export interface CartSummaryDTO {
@@ -49,6 +54,7 @@ export function toCartSummaryDTO(cart: CartWithItems): CartSummaryDTO {
     price: item.pizza.price,
     quantity: item.quantity,
     lineTotal: Math.round(item.pizza.price * item.quantity * 100) / 100,
+    isAvailable: item.pizza.isAvailable,
   }));
 
   return {
@@ -149,7 +155,12 @@ export async function mergeGuestCart(
   const validPizzaIds = new Set(
     (
       await prisma.pizza.findMany({
-        where: { id: { in: guestItems.map((item) => item.pizzaId) } },
+        where: {
+          id: { in: guestItems.map((item) => item.pizzaId) },
+          // Unbuyable pizzas are dropped from the merge.
+          isArchived: false,
+          isAvailable: true,
+        },
         select: { id: true },
       })
     ).map((pizza) => pizza.id)

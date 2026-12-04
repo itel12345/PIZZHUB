@@ -36,6 +36,8 @@ export type MarketingPreferencesInput = z.infer<typeof marketingPreferencesSchem
 
 export const deleteAccountSchema = z.object({
   currentPassword: z.string().min(1, "Please enter your current password."),
+  // Enforced on the server too, not just in the modal.
+  confirmation: z.literal("DELETE", { error: "Type DELETE to confirm." }),
 });
 
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

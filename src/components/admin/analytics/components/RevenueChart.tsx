@@ -8,6 +8,7 @@
 
 import type { RevenueTimeSeriesPoint } from "@/lib/analytics";
 import styles from "./RevenueChart.module.css";
+import { formatCedis } from "@/lib/format";
 
 interface RevenueChartProps {
   data: RevenueTimeSeriesPoint[];
@@ -19,14 +20,16 @@ const PADDING_X = 16;
 const PADDING_TOP = 16;
 const PADDING_BOTTOM = 28;
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Built from the YYYY-MM-DD key by hand rather than with Intl: Node and the
+// browser ship different ICU data, and a one-character difference in a label
+// is enough to cause a hydration mismatch.
 function formatShortDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const month = MONTHS[Number(match[2]) - 1];
+  return month ? `${Number(match[3])} ${month}` : iso;
 }
 
 export default function RevenueChart({ data }: RevenueChartProps) {
@@ -72,8 +75,7 @@ export default function RevenueChart({ data }: RevenueChartProps) {
           return (
             <g key={point.date}>
               <title>
-                {formatShortDate(point.date)}: GHS {point.revenue.toFixed(2)} ·{" "}
-                {point.orderCount} {point.orderCount === 1 ? "order" : "orders"}
+                {`${formatShortDate(point.date)}: ${formatCedis(point.revenue)} · ${point.orderCount} ${point.orderCount === 1 ? "order" : "orders"}`}
               </title>
               <rect
                 x={x}

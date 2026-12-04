@@ -20,7 +20,7 @@ type View = "form" | "done" | "request";
 // The home page opens the sign-in modal for this query string (the same
 // mechanism admin routes use to bounce signed-out visitors); "/" is the
 // post-login destination.
-const SIGN_IN_HREF = "/?admin_auth_required=1&redirect=%2F";
+const SIGN_IN_HREF = "/login";
 
 export default function ResetPasswordPanel({ token }: { token: string | null }) {
   const router = useRouter();

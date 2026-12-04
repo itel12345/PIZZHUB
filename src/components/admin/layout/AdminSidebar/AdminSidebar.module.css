@@ -1,31 +1,7 @@
-.sidebar {
-  width: 240px;
-  flex-shrink: 0;
-  min-height: 100vh;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-glass-border);
-  padding: 1.5rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.logo {
-  font-size: var(--text-lg);
-  font-weight: var(--font-semibold);
-  color: var(--color-text);
-  padding: 0 0.5rem;
-}
-
-.logoAccent {
-  color: var(--color-orange);
-}
-
-/* Below this width the drawer (rendered by AdminShell via the shared
-   MobileDrawer) replaces this sidebar entirely — no point keeping a
-   240px column reserved on a phone-width viewport. */
-@media (max-width: 900px) {
-  .sidebar {
-    display: none;
-  }
+/* Phones and tablets use the slide-in drawer instead (see AdminShell). */
+.sidebar { display: none; }
+.logo { font-family: var(--font-serif); font-size: 1.6rem; font-weight: var(--font-bold); letter-spacing: -0.02em; color: var(--color-text); line-height: 1; padding: 0.25rem 0.9rem 1.25rem; }
+.logoAccent { color: var(--color-accent); }
+@media (min-width: 1024px) {
+  .sidebar { position: sticky; top: 0; align-self: flex-start; display: flex; flex-direction: column; gap: 0.5rem; width: 248px; flex: none; height: 100dvh; padding: 1.5rem 1rem; background: var(--color-surface); border-right: 1px solid var(--color-border); overflow-y: auto; }
 }

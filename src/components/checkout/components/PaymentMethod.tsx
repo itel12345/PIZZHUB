@@ -6,6 +6,7 @@
 
 "use client";
 
+import { usePublicSettings } from "@/hooks/usePublicSettings";
 import styles from "./PaymentMethod.module.css";
 
 export type PaymentMethodValue = "cod" | "momo";
@@ -25,7 +26,7 @@ const PAYMENT_OPTIONS: PaymentOption[] = [
   },
   {
     value: "momo",
-    label: "Mobile Money",
+    label: "Pay online",
     description: "Pay instantly via MTN, Vodafone, or AirtelTigo",
     // comingSoon flag removed now that /api/checkout actually routes
     // this through Paystack — see PaymentOption's comingSoon field
@@ -45,6 +46,12 @@ export default function PaymentMethod({
   error,
   onChange,
 }: PaymentMethodProps) {
+  const { mobileMoneyEnabled, cardEnabled } = usePublicSettings();
+  const onlineWays = [mobileMoneyEnabled && "Mobile Money", cardEnabled && "card"].filter(Boolean);
+  const onlineDescription = onlineWays.length
+    ? `${onlineWays.join(" or ")}, securely processed by Paystack`
+    : "Secure online payment by Paystack";
+
   return (
     <section className={styles.section} aria-labelledby="payment-method-heading">
       <h2 id="payment-method-heading" className={styles.heading}>
@@ -80,11 +87,14 @@ export default function PaymentMethod({
               <span className={styles.optionContent}>
                 <span className={styles.optionLabel}>
                   {option.label}
+                  {option.value === "momo" && <span className={styles.paystackMark}>Paystack</span>}
                   {option.comingSoon && (
                     <span className={styles.comingSoonBadge}>Coming soon</span>
                   )}
                 </span>
-                <span className={styles.optionDescription}>{option.description}</span>
+                <span className={styles.optionDescription}>
+                  {option.value === "momo" ? onlineDescription : option.description}
+                </span>
               </span>
             </label>
           );

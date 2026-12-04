@@ -71,7 +71,12 @@ export const productInputSchema = z.object({
       });
     }),
   isPremium: z.boolean(),
+  // Optional so older callers keep working: omitted = leave unchanged on
+  // edit, and "available" on create.
+  isAvailable: z.boolean().optional(),
 });
+
+export const availabilityInputSchema = z.object({ isAvailable: z.boolean() });
 
 export type ProductInput = z.infer<typeof productInputSchema>;
 

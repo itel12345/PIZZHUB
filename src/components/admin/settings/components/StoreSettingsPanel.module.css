@@ -1,6 +1,6 @@
 .panel {
   border: 1px solid var(--color-glass-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   padding: 1.25rem;
   display: flex;
@@ -33,13 +33,13 @@
 
 .open {
   background: rgba(74, 222, 128, 0.12);
-  color: #4ade80;
+  color: var(--status-ok-text);
   border-color: rgba(74, 222, 128, 0.3);
 }
 
 .closed {
   background: rgba(248, 113, 113, 0.12);
-  color: #f87171;
+  color: var(--status-bad-text);
   border-color: rgba(248, 113, 113, 0.3);
 }
 
@@ -76,34 +76,34 @@
 .field input {
   background: var(--color-glass);
   border: 1px solid var(--color-glass-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-pill);
   padding: 0.55rem 0.75rem;
   color: var(--color-text);
   font-size: var(--text-sm);
 }
 
 .field input:focus {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
 .errorMessage {
-  color: #f87171;
+  color: var(--status-bad-text);
   font-size: var(--text-sm);
 }
 
 .successMessage {
-  color: #4ade80;
+  color: var(--status-ok-text);
   font-size: var(--text-sm);
 }
 
 .saveButton {
   align-self: flex-start;
-  background: var(--color-orange);
-  color: #111;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: var(--font-semibold);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-pill);
   padding: 0.6rem 1.25rem;
   font-size: var(--text-sm);
   cursor: pointer;

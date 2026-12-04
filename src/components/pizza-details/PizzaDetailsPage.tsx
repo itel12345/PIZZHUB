@@ -11,8 +11,6 @@ import { PizzaGallery } from "./PizzaGallery";
 import { PizzaInformation } from "./PizzaInformation";
 import { PizzaActions } from "./PizzaActions";
 import { IngredientsList } from "./IngredientsList";
-import { ChefNotes } from "./ChefNotes";
-import { Nutrition } from "./Nutrition";
 import { RelatedPizzas } from "./RelatedPizzas";
 import styles from "./PizzaDetailsPage.module.css";
 
@@ -43,18 +41,19 @@ export default function PizzaDetailsPage({ pizza, pizzas }: PizzaDetailsPageProp
               pizzaName={pizza.name}
               pizzaImage={pizza.image}
               pizzaPrice={pizza.price}
+              isAvailable={pizza.isAvailable}
             />
           </div>
         </div>
 
         <div className={styles.sections}>
           <IngredientsList ingredients={pizza.ingredients} />
-          <ChefNotes />
-          <Nutrition pizzaId={pizza.id} />
         </div>
       </div>
 
-      <RelatedPizzas currentPizza={pizza} pizzas={pizzas} />
+      <div className={styles.container}>
+        <RelatedPizzas currentPizza={pizza} pizzas={pizzas} />
+      </div>
     </div>
   );
 }

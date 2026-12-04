@@ -53,6 +53,8 @@ import {
 export interface CartContextValue {
   items: CartItem[];
   itemCount: number;
+  /** false until the real cart is known (guest storage read / first server response). Hide the counter until true. */
+  isReady: boolean;
   subtotal: number;
   isLoading: boolean;
   error: string | null;
@@ -123,9 +125,16 @@ export function CartProvider({ children }: CartProviderProps) {
 
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const hasHydratedGuestCart = useRef(false);
+  // Who owns the items currently in state? Only a GUEST cart may ever be
+  // written to guest localStorage. Without this, the render right after a
+  // logout (isAuthenticated=false, items still = the old account's server
+  // cart) copied that cart into guest storage, where the next login
+  // would merge it into a different account.
+  const itemsAreGuest = useRef(true);
   const wasAuthenticated = useRef(false);
   const serverIdMap = useRef<ServerIdMap>(new Map());
 
@@ -137,6 +146,7 @@ export function CartProvider({ children }: CartProviderProps) {
   const applyServerSummary = useCallback((dto: ServerCartSummaryDTO) => {
     const { items: nextItems, idMap } = serverDtoToClientItems(dto);
     serverIdMap.current = idMap;
+    itemsAreGuest.current = false;
     setItems(nextItems);
   }, []);
 
@@ -152,25 +162,32 @@ export function CartProvider({ children }: CartProviderProps) {
       setError(err instanceof Error ? err.message : "Failed to load cart.");
     } finally {
       setIsLoading(false);
+      setIsReady(true);
     }
   }, [authHeader, applyServerSummary]);
 
-  // Guest-mode hydration: unchanged from the original implementation.
+  // Guest-mode hydration. Waits for AuthContext to hydrate: before that,
+  // isAuthenticated is false for EVERYONE, so a signed-in customer used to
+  // be reported "ready, empty cart" for a moment, which made /cart flash
+  // "empty" and made /checkout bounce them back to /cart on refresh.
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (!isHydrated || isAuthenticated) return;
     // Defer setting state to avoid synchronous setState during render/effect
     // which can cause cascading renders. Use a microtask so the update
     // happens after the current effect completes.
     Promise.resolve().then(() => {
+      itemsAreGuest.current = true;
       setItems(loadGuestStorage());
       hasHydratedGuestCart.current = true;
+      setIsReady(true);
     });
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isHydrated]);
 
   // Guest-mode persistence: unchanged from the original implementation.
   useEffect(() => {
     if (isAuthenticated) return;
     if (!hasHydratedGuestCart.current) return;
+    if (!itemsAreGuest.current) return; // never persist an account's cart as a guest cart
     saveGuestStorage(items);
   }, [items, isAuthenticated]);
 
@@ -183,6 +200,8 @@ export function CartProvider({ children }: CartProviderProps) {
     const justLoggedIn = isAuthenticated && !wasAuthenticated.current;
     const justLoggedOut = !isAuthenticated && wasAuthenticated.current;
     wasAuthenticated.current = isAuthenticated;
+
+    if (isAuthenticated) itemsAreGuest.current = false;
 
     if (justLoggedIn) {
       const guestItems = loadGuestStorage();
@@ -222,16 +241,21 @@ export function CartProvider({ children }: CartProviderProps) {
           .catch((err) => {
             setError(err instanceof Error ? err.message : "Failed to merge cart.");
           })
-          .finally(() => setIsLoading(false));
+          .finally(() => {
+            setIsLoading(false);
+            setIsReady(true);
+          });
       });
 
       return;
     }
 
     if (justLoggedOut) {
-      // Don't carry a signed-out view of someone's server cart forward,
-      // and don't resurrect whatever guest cart existed before they'd
-      // logged in — start clean, same as a first-time visitor.
+      // Drop the account's cart from memory immediately. The guest-mode
+      // hydration effect then reloads whatever GUEST cart is in
+      // localStorage (left untouched by logout, so unrelated guest data
+      // is preserved; it is normally empty because login merges and
+      // clears it).
       serverIdMap.current = new Map();
       setItems([]);
       setError(null);
@@ -485,6 +509,7 @@ export function CartProvider({ children }: CartProviderProps) {
       items,
       itemCount,
       subtotal,
+      isReady,
       isLoading,
       error,
       addToCart,
@@ -497,6 +522,7 @@ export function CartProvider({ children }: CartProviderProps) {
       items,
       itemCount,
       subtotal,
+      isReady,
       isLoading,
       error,
       addToCart,

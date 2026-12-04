@@ -28,7 +28,7 @@ export default async function AdminLayout({
     // originally-requested path server-side here. The primary,
     // redirect-preserving path is middleware.ts, which runs first on
     // every request under the exact same matcher.
-    redirect("/?admin_auth_required=1");
+    redirect("/login?redirect=%2Fadmin");
   }
 
   return <AdminShell>{children}</AdminShell>;

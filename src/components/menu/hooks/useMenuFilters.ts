@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback } from "react";
+import { useCachedResource } from "@/lib/client-cache";
+import { MENU_KEY, MENU_PERSIST_KEY, fetchMenu, isPizzaList } from "../menuResource";
 import type { Pizza, PizzaCategory } from "@/lib/pizza";
 
 // Re-exported so existing call sites (`import type { Pizza } from
@@ -28,8 +30,17 @@ export const CATEGORIES: Array<PizzaCategory | "All"> = [
 const PAGE_SIZE = 8;
 
 export function useMenuFilters() {
-  const [pizzas, setPizzas] = useState<Pizza[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Cached, revalidated in the background: `loading` is true ONLY when
+  // there is nothing cached to show yet.
+  const { data, error, isLoading, refresh } = useCachedResource<Pizza[]>(MENU_KEY, fetchMenu, {
+    persistKey: MENU_PERSIST_KEY,
+    validate: isPizzaList,
+    staleMs: 15_000,
+  });
+  const pizzas = useMemo(() => data ?? [], [data]);
+  const loading = isLoading;
+  // A genuine failure is surfaced, never shown as "no pizzas match".
+  const loadError = data === undefined && error !== null;
 
   const [search, setSearch] = useState("");
   const [category, setCategory] =
@@ -38,28 +49,6 @@ export function useMenuFilters() {
     useState<SortOption>("recommended");
   const [visibleCount, setVisibleCount] =
     useState(PAGE_SIZE);
-
-  useEffect(() => {
-    async function loadPizzas() {
-      try {
-        const response = await fetch("/api/pizzas");
-
-        if (!response.ok) {
-          throw new Error("Failed to load pizzas.");
-        }
-
-        const data = await response.json();
-
-        setPizzas(data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadPizzas();
-  }, []);
 
   const filtered = useMemo(() => {
     let result = pizzas;
@@ -143,6 +132,8 @@ export function useMenuFilters() {
 
   return {
     loading,
+    loadError,
+    retry: refresh,
     search,
     category,
     sort,

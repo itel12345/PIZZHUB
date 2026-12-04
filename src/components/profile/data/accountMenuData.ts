@@ -38,20 +38,6 @@ export const ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
     isAvailable: true,
   },
   {
-    id: "addresses",
-    label: "Saved Addresses",
-    description: "Manage where PizzHub delivers to",
-    href: "/profile/addresses",
-    isAvailable: true,
-  },
-  {
-    id: "payment",
-    label: "Payment Methods",
-    description: "See which payment options are currently accepted",
-    href: "/profile/payments",
-    isAvailable: true,
-  },
-  {
     id: "notifications",
     label: "Notifications",
     description: "Updates about your orders and payments",

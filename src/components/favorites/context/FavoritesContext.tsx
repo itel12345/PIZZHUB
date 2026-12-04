@@ -35,6 +35,8 @@ import { favoritesStorage } from "../storage/favoritesStorage";
 export interface FavoritesContextValue {
   favorites: string[];
   favoriteCount: number;
+  /** false until the real list is known (storage read / first server response). Hide counters until true so they never flash 0 or a wrong number. */
+  isReady: boolean;
   addFavorite: (pizzaId: string) => void;
   removeFavorite: (pizzaId: string) => void;
   toggleFavorite: (pizzaId: string) => void;
@@ -55,26 +57,45 @@ interface FavoritesResponse {
 export function FavoritesProvider({ children }: FavoritesProviderProps) {
   const { isAuthenticated, isHydrated } = useAuth();
 
-  // Initialize from storage for guest sessions to avoid calling setState
-  // synchronously inside an effect. If the user is authenticated at mount
-  // we start with an empty list; wasAuthenticated is seeded to the
-  // current auth state so we don't treat the initial mount as a login.
-  const [favorites, setFavorites] = useState<string[]>(() =>
-    isAuthenticated ? [] : favoritesStorage.load()
-  );
+  // Hydration-safe: the server render and the first client render both
+  // start from an empty, "not ready" list. Reading localStorage inside the
+  // useState initializer (the old approach) made the first client render
+  // differ from the server HTML, which is what made the heart counter
+  // flicker. Storage is read after mount instead, and `isReady` tells the
+  // UI when the number can be trusted.
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [isReady, setIsReady] = useState(false);
   const wasAuthenticated = useRef(isAuthenticated);
+  const guestLoaded = useRef(false);
+  // Only a GUEST list may be written to guest localStorage (see the same
+  // guard in CartContext for the cross-account leak this prevents).
+  const itemsAreGuest = useRef(true);
 
   const authHeader = useCallback((): HeadersInit => {
     const token = getStoredAuthToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
 
-  // Guest-mode hydration handled at initialization to avoid synchronous
-  // setState inside an effect.
-
-  // Guest-mode persistence — unchanged from the original implementation.
+  // Guest-mode hydration: after mount, and again after every logout.
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (!isHydrated || isAuthenticated) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      itemsAreGuest.current = true;
+      guestLoaded.current = true;
+      setFavorites(favoritesStorage.load());
+      setIsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isHydrated]);
+
+  // Guest-mode persistence: never before the guest list has been loaded
+  // (it would overwrite storage with []), and never an account's list.
+  useEffect(() => {
+    if (isAuthenticated || !guestLoaded.current || !itemsAreGuest.current) return;
     favoritesStorage.save(favorites);
   }, [favorites, isAuthenticated]);
 
@@ -83,11 +104,14 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
       const response = await fetch("/api/favorites", { headers: authHeader() });
       if (!response.ok) return;
       const data = (await response.json()) as FavoritesResponse;
+      itemsAreGuest.current = false;
       setFavorites(data.favorites);
     } catch {
       // Non-fatal — favorites failing to load isn't worth surfacing as
       // a blocking error the way an empty cart on checkout would be;
       // the heart icons just won't show as filled until a retry.
+    } finally {
+      setIsReady(true);
     }
   }, [authHeader]);
 
@@ -101,6 +125,7 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
     const justLoggedIn = isAuthenticated && !wasAuthenticated.current;
     const justLoggedOut = !isAuthenticated && wasAuthenticated.current;
     wasAuthenticated.current = isAuthenticated;
+    if (isAuthenticated) itemsAreGuest.current = false;
 
     if (justLoggedIn) {
       const guestFavorites = favoritesStorage.load();
@@ -123,6 +148,7 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
           if (!response.ok) return;
           const data = (await response.json()) as FavoritesResponse;
           favoritesStorage.clear();
+          itemsAreGuest.current = false;
           setFavorites(data.favorites);
         })
         .catch(() => {
@@ -136,6 +162,8 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
     }
 
     if (justLoggedOut) {
+      // Drop the account's list from memory at once; the guest hydration
+      // effect reloads the (untouched) guest list from localStorage.
       setFavorites([]);
       return;
     }
@@ -227,13 +255,14 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
     () => ({
       favorites,
       favoriteCount: favorites.length,
+      isReady,
       addFavorite,
       removeFavorite,
       toggleFavorite,
       isFavorite,
       clearFavorites,
     }),
-    [favorites, addFavorite, removeFavorite, toggleFavorite, isFavorite, clearFavorites]
+    [favorites, isReady, addFavorite, removeFavorite, toggleFavorite, isFavorite, clearFavorites]
   );
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;

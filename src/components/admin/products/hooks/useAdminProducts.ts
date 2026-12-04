@@ -88,7 +88,7 @@ export function useAdminProducts() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to delete pizza.");
+        throw new Error(data.error || "Failed to archive pizza.");
       }
     } catch (err) {
       const message =
@@ -100,7 +100,32 @@ export function useAdminProducts() {
     }
   }, []);
 
+  const setAvailability = useCallback(
+    async (id: string, isAvailable: boolean): Promise<void> => {
+      const response = await fetch(`/api/admin/products/${id}/availability`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAvailable }),
+      });
+      const data = (await response.json().catch(() => ({}))) as ApiErrorBody;
+      if (!response.ok) {
+        throw new Error(data.error || "Could not update availability.");
+      }
+    },
+    []
+  );
+
+  const restorePizza = useCallback(async (id: string): Promise<void> => {
+    const response = await fetch(`/api/admin/products/${id}/restore`, { method: "POST" });
+    const data = (await response.json().catch(() => ({}))) as ApiErrorBody;
+    if (!response.ok) {
+      throw new Error(data.error || "Could not restore this pizza.");
+    }
+  }, []);
+
   return {
+    restorePizza,
+    setAvailability,
     createPizza,
     updatePizza,
     submitting,

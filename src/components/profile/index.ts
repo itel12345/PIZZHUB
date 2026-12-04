@@ -1,10 +1,10 @@
 export {
   ProfilePage,
   OrderHistoryPage,
-  SavedAddressesPage,
-  PaymentMethodsPage,
   NotificationsPage,
   SettingsPage,
+  SavedAddressesPage,
+  PaymentMethodsPage,
 } from "./page";
 export { useAccountPanel } from "./hooks/useAccountPanel";
 export { ACCOUNT_MENU_ITEMS } from "./data/accountMenuData";

@@ -17,6 +17,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { prisma } from "./prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { AuthError } from "./auth";
 import { revokeAllSessionsForUser } from "./session";
 import { hashPassword, verifyPassword } from "./password";
@@ -106,17 +107,50 @@ export async function changeUserPassword(
 }
 
 /**
- * "Delete" here means anonymize + selectively hard-delete, never a raw
- * delete of the User row: Order.userId has no ON DELETE rule, and past
- * orders must stay for accounting. So the User row is kept but emptied
- * of anything identifying, and every table that only exists to serve
- * the person (cart, favorites, saved addresses, notifications) is
- * removed. authVersion is bumped so any session still holding a token
- * is rejected on its next request.
+ * Order statuses that mean "not finished yet", taken from the real
+ * OrderStatus enum in schema.prisma (PENDING | CONFIRMED | CANCELLED).
+ * CANCELLED is the only terminal state, so an account with any order that
+ * is not cancelled is refused.
  *
- * Admin accounts are refused: deleting the last or the owner admin would
- * lock the store out of its own admin area. An admin must be demoted
- * from Admin Settings first.
+ * KNOWN LIMITATION: the schema has no delivered/completed status, so a
+ * CONFIRMED order never leaves this list. Until a completed status is added
+ * (a separate, deliberate schema change), a customer with a confirmed order
+ * must ask the store to cancel it before deleting their account.
+ */
+export const ACTIVE_ORDER_STATUSES = ["PENDING", "CONFIRMED"] as const;
+
+export class ActiveOrdersError extends Error {
+  constructor(public readonly count: number) {
+    super(
+      `You have ${count} active order${count === 1 ? "" : "s"}. Please wait until ${count === 1 ? "it is" : "they are"} cancelled or contact the store before deleting your account.`
+    );
+    this.name = "ActiveOrdersError";
+  }
+}
+
+/** Raised when a concurrent change made the transaction unsafe to commit. */
+export class AccountDeletionConflictError extends Error {}
+
+/**
+ * "Delete" means anonymize + selectively hard-delete, never a raw delete of
+ * the User row: Order.userId has no ON DELETE rule, and past orders must
+ * stay for accounting.
+ *
+ * Everything below happens in ONE Serializable transaction, so it is all or
+ * nothing, and an order placed concurrently with the deletion forces one of
+ * the two to retry instead of slipping through the active-order check:
+ *   - active orders are re-checked inside the transaction (blocks deletion)
+ *   - cart, favorites, addresses, notifications are deleted
+ *   - sessions and password-reset / verification tokens are deleted
+ *   - the User row is emptied of identity (unique email stays unique by
+ *     embedding the user id), the password becomes an unusable hash, and
+ *     authVersion is bumped so any token still in flight is rejected
+ *   - personal details on past orders (name, email, phone, street, postal
+ *     code, delivery notes) are blanked. Amounts, items, status, payment
+ *     method, Paystack reference, paidAt, city/region and dates are kept so
+ *     the financial record and analytics stay intact.
+ *
+ * Admin accounts are refused (the owner could lock the store out).
  */
 export async function deleteUserAccount(
   userId: string,
@@ -139,41 +173,72 @@ export async function deleteUserAccount(
     throw new InvalidCurrentPasswordError("Current password is incorrect.");
   }
 
-  // The old hash is replaced by the hash of a random secret nobody ever
-  // sees, so the anonymized row can never be logged into. Hashed before
-  // the transaction because bcrypt is deliberately slow and a
+  // Hashed before the transaction: bcrypt is deliberately slow and a
   // transaction should not be held open for it.
   const unusablePasswordHash = await hashPassword(randomBytes(32).toString("hex"));
+  const anonymizedEmail = `deleted-${userId}@deleted.invalid`;
 
-  await prisma.$transaction([
-    prisma.cart.deleteMany({ where: { userId } }),
-    prisma.favorite.deleteMany({ where: { userId } }),
-    prisma.address.deleteMany({ where: { userId } }),
-    prisma.notification.deleteMany({ where: { userId } }),
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        name: "Deleted user",
-        // `.invalid` is a reserved TLD that can never receive mail, and
-        // embedding the id keeps the column's UNIQUE constraint satisfied.
-        email: `deleted-${userId}@deleted.invalid`,
-        password: unusablePasswordHash,
-        image: null,
-        emailMarketingOptIn: false,
-        smsMarketingOptIn: false,
-        authVersion: { increment: 1 },
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        const activeOrders = await tx.order.count({
+          where: { userId, status: { in: [...ACTIVE_ORDER_STATUSES] } },
+        });
+        if (activeOrders > 0) throw new ActiveOrdersError(activeOrders);
+
+        await tx.cart.deleteMany({ where: { userId } });
+        await tx.favorite.deleteMany({ where: { userId } });
+        await tx.address.deleteMany({ where: { userId } });
+        await tx.notification.deleteMany({ where: { userId } });
+        await tx.session.deleteMany({ where: { userId } });
+        await tx.authToken.deleteMany({ where: { userId } });
+
+        await tx.order.updateMany({
+          where: { userId },
+          data: {
+            fullName: "Deleted customer",
+            email: anonymizedEmail,
+            phone: "",
+            street: "",
+            postalCode: "",
+            deliveryInstructions: null,
+          },
+        });
+
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            name: "Deleted user",
+            // `.invalid` is a reserved TLD that can never receive mail.
+            email: anonymizedEmail,
+            password: unusablePasswordHash,
+            image: null,
+            emailVerifiedAt: null,
+            emailMarketingOptIn: false,
+            smsMarketingOptIn: false,
+            authVersion: { increment: 1 },
+          },
+        });
       },
-    }),
-  ]);
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
+  } catch (error) {
+    // P2034 = write conflict / serialization failure: something (typically
+    // a just-placed order) changed underneath us. Nothing was committed.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      throw new AccountDeletionConflictError(
+        "Your account changed while we were deleting it. Please try again."
+      );
+    }
+    throw error;
+  }
 
-  // Every session for the deleted account ends now (the session check
-  // would also reject the anonymized row, this removes the rows too).
+  // Defence in depth: the in-transaction delete above already removed them.
   await revokeAllSessionsForUser(userId);
 
-  // The row no longer points at their photo, but the file itself would
-  // still sit in the bucket — a picture of someone who was told their
-  // details are removed. Best-effort (never throws): the account is
-  // already anonymized, and a storage hiccup must not turn a completed
-  // deletion into an error.
+  // The row no longer points at their photo, but the file would still sit
+  // in the bucket. Best-effort (never throws): the account is already
+  // anonymized, and a storage hiccup must not turn a completed deletion
+  // into an error.
   await deleteStoredAvatar(userId, user.image);
 }

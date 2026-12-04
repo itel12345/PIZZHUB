@@ -1,25 +1,15 @@
+import Link from "next/link";
 import styles from "./Navbar.module.css";
 
-/**
- * NavbarSignupButton
- *
- * Secondary action button that opens AuthenticationModal on the Signup
- * screen. No longer a route link — signup now happens entirely inside
- * the modal, no page navigation. Same quiet glass styling as before,
- * so it stays visually subordinate to the primary "Order Now" CTA.
- */
 interface NavbarSignupButtonProps {
-  onClick: () => void;
+  href: string;
 }
 
-export default function NavbarSignupButton({ onClick }: NavbarSignupButtonProps) {
+/** Crimson pill that opens /login on the Create Account view. */
+export default function NavbarSignupButton({ href }: NavbarSignupButtonProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${styles.navButton} ${styles.SignupButton}`}
-    >
-      Sign up
-    </button>
+    <Link href={href} className={`${styles.navButton} ${styles.SignupButton}`}>
+      Sign Up
+    </Link>
   );
 }

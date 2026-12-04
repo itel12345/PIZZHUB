@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useCart } from "../hooks/useCart";
 import type { CartItem as CartItemType } from "../storage/cartStorage";
+import { formatCedis } from "@/lib/format";
 import styles from "./CartItem.module.css";
 
 interface CartItemProps {
@@ -40,7 +41,7 @@ export function CartItem({ item }: CartItemProps) {
 
       <div className={styles.details}>
         <h3 className={styles.name}>{item.name}</h3>
-        <p className={styles.unitPrice}>${item.price.toFixed(2)} each</p>
+        <p className={styles.unitPrice}>{formatCedis(item.price)} each</p>
       </div>
 
       <div className={styles.stepper} role="group" aria-label={`Quantity for ${item.name}`}>
@@ -67,7 +68,7 @@ export function CartItem({ item }: CartItemProps) {
         </button>
       </div>
 
-      <div className={styles.lineTotal}>${lineTotal.toFixed(2)}</div>
+      <div className={styles.lineTotal}>{formatCedis(lineTotal)}</div>
 
       <button
         type="button"
